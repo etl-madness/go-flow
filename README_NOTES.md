@@ -1,5 +1,9 @@
 # Release Notes
 
+## Release Notes (v1.2.7) - Updated Product Version Handling and CLI Enhancements
+
+Minor updates to product version handling and CLI enhancements, including the addition of a `--version` flag to display the current version and product metadata.
+
 ## Release Notes (v1.1.24) - Interactive Builder Node Tooltips, In-App Documentation Modals, Dynamic Mermaid Diagrams & Azure SQL Authentication
 
 ### Overview

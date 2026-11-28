@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	_ "embed"
 	"flag"
 	"fmt"
 	"log"
@@ -18,11 +19,47 @@ import (
 	"syscall"
 	"time"
 
+	"encoding/json"
+
 	"github.com/etl-madness/flow"
 	"github.com/etl-madness/flow/flowcrypto"
 	"github.com/etl-madness/go-flow/builder"
 	"github.com/traefik/yaegi/interp"
 )
+
+//go:embed product_version.json
+var productVersionJSON []byte
+
+type productMetadata struct {
+	Version     string `json:"version"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+var currentProductMetadata = loadProductMetadata()
+
+func loadProductMetadata() productMetadata {
+	var metadata productMetadata
+	if err := json.Unmarshal(productVersionJSON, &metadata); err != nil {
+		panic(fmt.Errorf("parse embedded product_version.json: %w", err))
+	}
+
+	metadata.Version = strings.TrimSpace(metadata.Version)
+	metadata.Version = strings.TrimPrefix(strings.TrimPrefix(metadata.Version, "v"), "V")
+	metadata.Title = strings.TrimSpace(metadata.Title)
+	metadata.Description = strings.TrimSpace(metadata.Description)
+	if metadata.Version == "" {
+		panic("product_version.json: version is required")
+	}
+	if metadata.Title == "" {
+		panic("product_version.json: title is required")
+	}
+	if metadata.Description == "" {
+		panic("product_version.json: description is required")
+	}
+
+	return metadata
+}
 
 var (
 	// Active database schema and table configuration (defaults from github.com/etl-madness/flow,
@@ -230,6 +267,7 @@ func importToDatabase(dsn, itemType, name, desc, content string) error {
 }
 
 func main() {
+	versionFlag := flag.Bool("version", false, "Show the current version of the CLI")
 	builderFlag := flag.Bool("builder", false, "Start the local HTMX pipeline builder web server")
 	builderPort := flag.Int("builder-port", 0, "Port for the builder web server (default 0 for dynamic ephemeral port)")
 	builderDb := flag.String("builder-db", "flow_builder.db", "SQLite database file path for the visual builder")
@@ -314,6 +352,10 @@ func main() {
 		SignaturePath:   *sigFileFlag,
 	}
 
+	if *versionFlag {
+		fmt.Printf("%s version %s\n%s\n", currentProductMetadata.Title, currentProductMetadata.Version, currentProductMetadata.Description)
+		return
+	}
 	// Apply XML load file options if specified
 	if *optionsPath != "" {
 		optSecOpts := secOpts

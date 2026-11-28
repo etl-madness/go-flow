@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	_ "embed"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -11,6 +13,39 @@ import (
 	"github.com/etl-madness/flow/flowcrypto"
 )
 
+//go:embed product_version.json
+var productVersionJSON []byte
+
+type productMetadata struct {
+	Version     string `json:"version"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+var currentProductMetadata = loadProductMetadata()
+
+func loadProductMetadata() productMetadata {
+	var metadata productMetadata
+	if err := json.Unmarshal(productVersionJSON, &metadata); err != nil {
+		panic(fmt.Errorf("parse embedded product_version.json: %w", err))
+	}
+
+	metadata.Version = strings.TrimSpace(metadata.Version)
+	metadata.Version = strings.TrimPrefix(strings.TrimPrefix(metadata.Version, "v"), "V")
+	metadata.Title = strings.TrimSpace(metadata.Title)
+	metadata.Description = strings.TrimSpace(metadata.Description)
+	if metadata.Version == "" {
+		panic("product_version.json: version is required")
+	}
+	if metadata.Title == "" {
+		panic("product_version.json: title is required")
+	}
+	if metadata.Description == "" {
+		panic("product_version.json: description is required")
+	}
+
+	return metadata
+}
 func resolveSecureKey(cliKey string) string {
 	return resolveSecureKeyWithFile(cliKey, "")
 }
@@ -90,6 +125,7 @@ func signatureOutput(format string, sigBytes, content []byte, wrap, binary bool)
 }
 
 func main() {
+	versionFlag := flag.Bool("version", false, "Show the current version of the CLI")
 	actionFlag := flag.String("action", "encrypt", "Action to perform: encrypt, decrypt, gen-key, sign, verify, gen-keypair")
 	genKeyFlag := flag.Bool("gen-key", false, "Shortcut to generate a cryptographically secure key")
 	inFileFlag := flag.String("in", "", "Input file path (or '-' / empty for stdin)")
@@ -121,6 +157,10 @@ func main() {
 
 	flag.Parse()
 
+	if *versionFlag {
+		fmt.Printf("%s version %s\n%s\n", currentProductMetadata.Title, currentProductMetadata.Version, currentProductMetadata.Description)
+		return
+	}
 	// Resolve aliases
 	effectiveSigFile := *sigFileFlag
 	if effectiveSigFile == "" {

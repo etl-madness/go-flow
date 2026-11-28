@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"database/sql"
+	_ "embed"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -16,6 +18,40 @@ import (
 	"github.com/etl-madness/flow/flowcrypto"
 	_ "github.com/microsoft/go-mssqldb"
 )
+
+//go:embed product_version.json
+var productVersionJSON []byte
+
+type productMetadata struct {
+	Version     string `json:"version"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+var currentProductMetadata = loadProductMetadata()
+
+func loadProductMetadata() productMetadata {
+	var metadata productMetadata
+	if err := json.Unmarshal(productVersionJSON, &metadata); err != nil {
+		panic(fmt.Errorf("parse embedded product_version.json: %w", err))
+	}
+
+	metadata.Version = strings.TrimSpace(metadata.Version)
+	metadata.Version = strings.TrimPrefix(strings.TrimPrefix(metadata.Version, "v"), "V")
+	metadata.Title = strings.TrimSpace(metadata.Title)
+	metadata.Description = strings.TrimSpace(metadata.Description)
+	if metadata.Version == "" {
+		panic("product_version.json: version is required")
+	}
+	if metadata.Title == "" {
+		panic("product_version.json: title is required")
+	}
+	if metadata.Description == "" {
+		panic("product_version.json: description is required")
+	}
+
+	return metadata
+}
 
 var activeImporterTables = flow.DefaultTableConfig()
 
@@ -74,6 +110,7 @@ func resolveSecureKeyWithFile(cliKey, keyFilePath string) string {
 }
 
 func main() {
+	versionFlag := flag.Bool("version", false, "Show the current version of the CLI")
 	action := flag.String("action", "import", "Action to perform: import or export")
 	exportFlag := flag.Bool("export", false, "Shortcut flag to export from database")
 	dsn := flag.String("dsn", "sqlserver://sa:Password123!@localhost:1433?database=master&trustServerCertificate=true", "SQL Server connection string")
@@ -86,7 +123,10 @@ func main() {
 	keyFile := flag.String("key-file", "", "Path to file containing encryption key/passphrase (avoids exposing key in process listings)")
 	tablesConfig := flag.String("tables-config", "", "Optional path to JSON/YAML database schema & table name mapping file (or FLOW_TABLES_CONFIG)")
 	flag.Parse()
-
+	if *versionFlag {
+		fmt.Printf("%s version %s\n%s\n", currentProductMetadata.Title, currentProductMetadata.Version, currentProductMetadata.Description)
+		return
+	}
 	cfgPath := strings.TrimSpace(*tablesConfig)
 	if cfgPath == "" {
 		cfgPath = strings.TrimSpace(os.Getenv("FLOW_TABLES_CONFIG"))
@@ -103,6 +143,7 @@ func main() {
 	if actionValue != "import" && actionValue != "export" {
 		log.Fatalf("Invalid action %q: expected import or export", *action)
 	}
+
 	isExport := *exportFlag || actionValue == "export"
 	key := resolveSecureKeyWithFile(*secureKey, *keyFile)
 
