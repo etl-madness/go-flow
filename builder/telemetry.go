@@ -156,6 +156,29 @@ func parseTimeString(s string) *time.Time {
 	return nil
 }
 
+// validateBuilderTableName ensures a telemetry table name is a safe SQL identifier
+// (<table> or <schema>.<table>) containing only ASCII letters, digits, and underscores.
+func validateBuilderTableName(table string) error {
+	parts := strings.Split(strings.TrimSpace(table), ".")
+	if len(parts) < 1 || len(parts) > 2 {
+		return fmt.Errorf("invalid telemetry table name %q", table)
+	}
+	for _, p := range parts {
+		if len(p) == 0 || len(p) > 128 {
+			return fmt.Errorf("invalid telemetry table name %q", table)
+		}
+		for i := 0; i < len(p); i++ {
+			ch := p[i]
+			isAlpha := (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
+			isDigit := ch >= '0' && ch <= '9'
+			if !(isAlpha || (i > 0 && isDigit)) {
+				return fmt.Errorf("invalid telemetry table name %q", table)
+			}
+		}
+	}
+	return nil
+}
+
 // QueryPipelineRuns retrieves pipeline execution runs from the selected database.
 // resolveBuilderTableName preserves explicit schema prefixes (e.g. "etl.pipeline_runs"),
 // qualifies unqualified names on SQL Server using flow.DefaultTableConfig().SchemaPrefix(),
@@ -190,6 +213,9 @@ func QueryPipelineRuns(ctx context.Context, db *sql.DB, driver string, runsTable
 	}
 
 	targetTable := resolveBuilderTableName(driver, runsTable)
+	if err := validateBuilderTableName(targetTable); err != nil {
+		return nil, err
+	}
 
 	whereParts := []string{"1=1"}
 	var args []any
@@ -240,7 +266,7 @@ func QueryPipelineRuns(ctx context.Context, db *sql.DB, driver string, runsTable
 					}
 				}
 			}
-			colsCheckRows.Close()
+			_ = colsCheckRows.Close()
 		}
 
 		if hasAppName {
@@ -264,15 +290,15 @@ func QueryPipelineRuns(ctx context.Context, db *sql.DB, driver string, runsTable
 		query = fmt.Sprintf("SELECT * FROM %s WHERE %s ORDER BY started_at DESC LIMIT %d", targetTable, whereClause, limit)
 	}
 
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := db.QueryContext(ctx, query, args...) // #nosec G701 -- targetTable validated via validateBuilderTableName; limit is bounded int; all filters are parameterized
 	if err != nil {
 		if isTableNotFoundError(err) {
 			return nil, ErrTableNotFound
 		}
 		// If oracle fails on FETCH FIRST, try without FETCH FIRST and cap in memory
 		if driver == "oracle" {
-			fallbackQuery := fmt.Sprintf("SELECT * FROM %s WHERE %s ORDER BY started_at DESC", targetTable, whereClause)
-			fallbackRows, fallbackErr := db.QueryContext(ctx, fallbackQuery, args...)
+			fallbackQuery := fmt.Sprintf("SELECT * FROM %s WHERE %s ORDER BY started_at DESC", targetTable, whereClause) // #nosec G201 -- targetTable validated via validateBuilderTableName; whereClause uses static templates and bound args
+			fallbackRows, fallbackErr := db.QueryContext(ctx, fallbackQuery, args...) // #nosec G701 -- targetTable validated via validateBuilderTableName; whereClause uses static templates and bound args
 			if fallbackErr != nil {
 				return nil, fallbackErr
 			}
@@ -474,6 +500,9 @@ func QueryPipelineEvents(ctx context.Context, db *sql.DB, driver string, eventsT
 	}
 
 	targetTable := resolveBuilderTableName(driver, eventsTable)
+	if err := validateBuilderTableName(targetTable); err != nil {
+		return nil, err
+	}
 
 	placeholder := "?"
 	switch driver {
@@ -485,7 +514,7 @@ func QueryPipelineEvents(ctx context.Context, db *sql.DB, driver string, eventsT
 		placeholder = ":1"
 	}
 
-	query := fmt.Sprintf("SELECT * FROM %s WHERE run_id = %s ORDER BY sequence_num ASC", targetTable, placeholder)
+	query := fmt.Sprintf("SELECT * FROM %s WHERE run_id = %s ORDER BY sequence_num ASC", targetTable, placeholder) // #nosec G201 -- targetTable validated via validateBuilderTableName; placeholder is dialect-selected constant
 
 	rows, err := db.QueryContext(ctx, query, runID)
 	if err != nil {

@@ -134,7 +134,7 @@ func main() {
 	if cfgPath != "" {
 		loaded, err := flow.LoadTableConfigFile(cfgPath)
 		if err != nil {
-			log.Fatalf("Failed loading -tables-config %q: %v", cfgPath, err)
+			log.Fatalf("Failed loading -tables-config %q: %v", cfgPath, err) // #nosec G706 -- %q escapes control characters and newlines
 		}
 		activeImporterTables = loaded
 	}

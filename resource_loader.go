@@ -82,7 +82,7 @@ func LoadResourceVerified(ctx context.Context, source string, opts SecurityOptio
 		content, err = loadFromHTTP(ctx, source)
 	default:
 		// Fallback to standard local filesystem
-		content, err = os.ReadFile(source)
+		content, err = os.ReadFile(source) // #nosec G304 -- user-specified pipeline/config/options resource path
 	}
 
 	if err != nil {
@@ -148,7 +148,7 @@ func LoadResourceVerified(ctx context.Context, source string, opts SecurityOptio
 			verResult = res
 		} else {
 			// Detached signature
-			sigBytes, err := os.ReadFile(effectiveSig)
+			sigBytes, err := os.ReadFile(effectiveSig) // #nosec G304 -- user-specified or companion detached signature path
 			if err != nil {
 				return nil, nil, fmt.Errorf("failed reading signature file %s: %w", effectiveSig, err)
 			}

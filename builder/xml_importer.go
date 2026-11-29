@@ -32,7 +32,7 @@ type rawPipeline struct {
 
 // ImportPipelineFromXML reads an XML pipeline file from disk and stores it as a new script draft in SQLite.
 func ImportPipelineFromXML(filePath string, customName string, storage *Storage) (*Script, error) {
-	data, err := os.ReadFile(filePath)
+	data, err := os.ReadFile(filepath.Clean(filePath)) // #nosec G304 -- caller-supplied pipeline XML path
 	if err != nil {
 		return nil, fmt.Errorf("failed to read pipeline file %s: %w", filePath, err)
 	}

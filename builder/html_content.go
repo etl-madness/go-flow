@@ -1022,9 +1022,9 @@ const IndexHTML = `
                             <button type="button" onclick="testModalDatabaseConnection()" id="btn-modal-test-db" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium cursor-pointer">⚡ Test Ping</button>
                         </div>
                     </div>
-                    <textarea id="db-conn-str" name="connection_string" rows="3" required placeholder="postgresql://user:pass@localhost:5432/dbname?sslmode=disable" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-cyan-300 font-mono focus:outline-none focus:border-blue-500 custom-scrollbar"></textarea>
+                    <textarea id="db-conn-str" name="connection_string" rows="3" required placeholder="postgresql://username@localhost:5432/dbname?sslmode=disable" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-cyan-300 font-mono focus:outline-none focus:border-blue-500 custom-scrollbar"></textarea>
                     <div class="flex items-center justify-between text-[10px] text-slate-400">
-                        <span id="db-conn-hint">Example: postgresql://user:pass@localhost:5432/dbname?sslmode=disable</span>
+                        <span id="db-conn-hint">Example: postgresql://username@localhost:5432/dbname?sslmode=disable</span>
                         <a href="javascript:void(0)" onclick="openDbDocsModal(document.getElementById('db-conn-driver').value)" class="text-cyan-400/80 hover:text-cyan-300 hover:underline cursor-pointer" title="Open driver documentation and example connection strings">Driver Reference &amp; Syntax ↗</a>
                     </div>
                 </div>
@@ -3430,12 +3430,12 @@ const IndexHTML = `
         } catch(e) {}
 
         const DRIVER_PLACEHOLDERS = {
-            postgres: 'postgresql://user:pass@localhost:5432/dbname?sslmode=disable',
-            sqlserver: 'sqlserver://user:pass@localhost:1433?database=dbname',
+            postgres: 'postgresql://username@localhost:5432/dbname?sslmode=disable',
+            sqlserver: 'sqlserver://username@localhost:1433?database=dbname',
             azuresql: 'sqlserver://server.database.windows.net?database=dbname&fedauth=ActiveDirectoryIntegrated&encrypt=true',
-            mysql: 'user:pass@tcp(localhost:3306)/dbname?parseTime=true',
+            mysql: 'username@tcp(localhost:3306)/dbname?parseTime=true',
             sqlite: './flow_builder.db',
-            oracle: 'oracle://user:pass@localhost:1521/service_name'
+            oracle: 'oracle://username@localhost:1521/service_name'
         };
 
         function updateDriverPlaceholder(driver) {

@@ -341,7 +341,7 @@ func (s *DatabaseSink) detectColumns(ctx context.Context) {
 	if err == nil {
 		colTypes, typeErr := rows.ColumnTypes()
 		colNames, colErr := rows.Columns()
-		rows.Close()
+		_ = rows.Close()
 		if colErr == nil && len(colNames) > 0 {
 			var available []string
 			s.hasNodeOutputCol = false
@@ -1099,8 +1099,8 @@ func outputRawJSON(res *[]flow.ScriptResult) {
 	}
 	w := bufio.NewWriter(os.Stdout)
 	defer w.Flush()
-	w.WriteString(formatLineReturns(string(jsonBytes)))
-	w.WriteByte('\n')
+	_, _ = w.WriteString(formatLineReturns(string(jsonBytes)))
+	_ = w.WriteByte('\n')
 }
 
 func outputJSON(res *[]flow.ScriptResult) {
@@ -1136,7 +1136,7 @@ func outputJSON(res *[]flow.ScriptResult) {
 
 	w := bufio.NewWriter(os.Stdout)
 	defer w.Flush()
-	w.WriteString(outputStr)
+	_, _ = w.WriteString(outputStr)
 }
 
 func outputText(res *[]flow.ScriptResult) {
@@ -1348,7 +1348,7 @@ func LogRunSummaryToDB(ctx context.Context, db *sql.DB, driverType string, rec R
 	rows, err := db.QueryContext(ctx, fmt.Sprintf("SELECT * FROM %s WHERE 1=0", table))
 	if err == nil {
 		colNames, colErr := rows.Columns()
-		rows.Close()
+		_ = rows.Close()
 		if colErr == nil && len(colNames) > 0 {
 			cols = filterAvailableRunCols(colNames)
 		}

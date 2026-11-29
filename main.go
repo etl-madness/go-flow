@@ -192,7 +192,7 @@ func exportFromDatabase(dsn, itemType, name string) (string, error) {
 		return "", fmt.Errorf("unsupported item type %q: expected pipeline, options, or config", itemType)
 	}
 
-	query := fmt.Sprintf("SELECT %s FROM %s WHERE Name = @p1", col, table)
+	query := fmt.Sprintf("SELECT %s FROM %s WHERE Name = @p1", col, table) // #nosec G201 -- col is a constant and table is validated by activeTableConfig
 	if driver == "postgres" {
 		query = fmt.Sprintf("SELECT %s FROM %s WHERE Name = $1", col, table)
 	} else if driver == "mysql" || driver == "sqlite" {
@@ -266,7 +266,99 @@ func importToDatabase(dsn, itemType, name, desc, content string) error {
 	return err
 }
 
+func outputSystemError(msg string) {
+	outputJSON(&[]flow.ScriptResult{{
+		ScriptID:      "system",
+		ReturnCode:    1,
+		ResultsString: msg,
+	}})
+}
+
+type runSummaryParams struct {
+	RunID        string
+	FilePath     string
+	ConfigPath   string
+	OptionsPath  string
+	Status       string
+	StartedAt    time.Time
+	FinishedAt   time.Time
+	TaskCount    int
+	UserName     string
+	Hostname     string
+	ErrorClass   string
+	ErrorMessage string
+	Debug        bool
+}
+
+func recordRunSummaryToDB(ctx context.Context, logDB *sql.DB, driverType string, dbSink *DatabaseSink, p runSummaryParams) error {
+	if logDB == nil {
+		return nil
+	}
+	runID := p.RunID
+	if runID == "" && dbSink != nil {
+		runID, _, _, _ = dbSink.RunDetails()
+		if runID == "" {
+			runID = dbSink.RunID()
+		}
+	}
+	if runID == "" {
+		runID = generateRunID()
+	}
+
+	userName, hostname := p.UserName, p.Hostname
+	if userName == "" || hostname == "" {
+		rtUser, rtHost := runtimeIdentity()
+		if userName == "" {
+			userName = rtUser
+		}
+		if hostname == "" {
+			hostname = rtHost
+		}
+	}
+
+	var dbSPID int64
+	var dbUser, appName, dbServer string
+	if dbSink != nil {
+		dbSPID, dbUser, appName = dbSink.SessionIdentity()
+		dbServer = dbSink.DBServer()
+	}
+
+	finishedAt := p.FinishedAt
+	if finishedAt.IsZero() {
+		finishedAt = time.Now().UTC()
+	}
+
+	summary := RunSummaryRecord{
+		RunID:            runID,
+		FilePath:         resourceSourceLabel(p.FilePath),
+		ConfigPath:       resourceSourceLabel(p.ConfigPath),
+		Status:           p.Status,
+		StartedAt:        p.StartedAt,
+		FinishedAt:       finishedAt,
+		Duration:         finishedAt.Sub(p.StartedAt),
+		TaskCount:        p.TaskCount,
+		UserName:         userName,
+		OSUserName:       userName,
+		DatabaseUserName: dbUser,
+		DBUserName:       dbUser,
+		DBServer:         dbServer,
+		SPID:             dbSPID,
+		ApplicationName:  appName,
+		Hostname:         hostname,
+		OptionsPath:      p.OptionsPath,
+		ErrorClass:       p.ErrorClass,
+		ErrorMessage:     p.ErrorMessage,
+	}
+	return LogRunSummaryToDB(ctx, logDB, driverType, summary, p.Debug)
+}
+
 func main() {
+	if code := runCLI(); code != 0 {
+		os.Exit(code)
+	}
+}
+
+func runCLI() int {
 	versionFlag := flag.Bool("version", false, "Show the current version of the CLI")
 	builderFlag := flag.Bool("builder", false, "Start the local HTMX pipeline builder web server")
 	builderPort := flag.Int("builder-port", 0, "Port for the builder web server (default 0 for dynamic ephemeral port)")
@@ -313,19 +405,22 @@ func main() {
 	if tablesConfigPath != "" {
 		tblCfg, err := flow.LoadTableConfigFile(tablesConfigPath)
 		if err != nil {
-			log.Fatalf("Error loading -tables-config %q: %v", tablesConfigPath, err)
+			log.Printf("Error loading -tables-config %q: %v", tablesConfigPath, err) // #nosec G706 -- %q escapes control characters and newlines
+			return 1
 		}
 		if err := applyFlowTableConfig(tblCfg); err != nil {
-			log.Fatalf("Invalid table configuration: %v", err)
+			log.Printf("Invalid table configuration: %v", err)
+			return 1
 		}
 	}
 	if strings.TrimSpace(*printDDLFlag) != "" {
 		ddl, err := activeTableConfig.RenderDDL(*printDDLFlag)
 		if err != nil {
-			log.Fatalf("Error generating DDL for %q: %v", *printDDLFlag, err)
+			log.Printf("Error generating DDL for %q: %v", *printDDLFlag, err)
+			return 1
 		}
 		fmt.Print(ddl)
-		return
+		return 0
 	}
 
 	cliSetFlags := make(map[string]bool)
@@ -354,19 +449,15 @@ func main() {
 
 	if *versionFlag {
 		fmt.Printf("%s version %s\n%s\n", currentProductMetadata.Title, currentProductMetadata.Version, currentProductMetadata.Description)
-		return
+		return 0
 	}
 	// Apply XML load file options if specified
 	if *optionsPath != "" {
 		optSecOpts := secOpts
 		optSecOpts.SignaturePath = "" // Explicit -signature flag applies to pipeline file
 		if err := applyXMLOptionsVerified(*optionsPath, optSecOpts); err != nil {
-			outputJSON(&[]flow.ScriptResult{{
-				ScriptID:      "system",
-				ReturnCode:    1,
-				ResultsString: fmt.Sprintf("Error applying load XML: %v", err),
-			}})
-			os.Exit(1)
+			outputSystemError(fmt.Sprintf("Error applying load XML: %v", err))
+			return 1
 		}
 		// Refresh key and security options according to CLI > XML > Environment precedence
 		if !cliSetFlags["secure-key"] {
@@ -405,22 +496,25 @@ func main() {
 	if *purgeDb {
 		storage, err := builder.NewStorage(*builderDb)
 		if err != nil {
-			log.Fatalf("Failed to open builder database %s: %v", *builderDb, err)
+			log.Printf("Failed to open builder database %s: %v", *builderDb, err)
+			return 1
 		}
 		defer storage.Close()
 
 		defaultScript, err := storage.PurgeDatabase()
 		if err != nil {
-			log.Fatalf("Failed to purge database: %v", err)
+			log.Printf("Failed to purge database: %v", err)
+			return 1
 		}
 		fmt.Printf("Database %s successfully purged. Re-initialized default pipeline %q (ID: %d).\n", *builderDb, defaultScript.Name, defaultScript.ID)
-		return
+		return 0
 	}
 
 	// Handle -export-file flag: exports a pipeline, options, or config
 	if *exportFile != "" {
 		if *exportName == "" {
-			log.Fatalf("Error: -export-name must be specified when using -export-file")
+			log.Printf("Error: -export-name must be specified when using -export-file")
+			return 1
 		}
 
 		var rawContent string
@@ -429,12 +523,14 @@ func main() {
 		if *dbDsn != "" {
 			rawContent, err = exportFromDatabase(*dbDsn, *exportType, *exportName)
 			if err != nil {
-				log.Fatalf("Export from database failed: %v", err)
+				log.Printf("Export from database failed: %v", err)
+				return 1
 			}
 		} else {
 			storage, err := builder.NewStorage(*builderDb)
 			if err != nil {
-				log.Fatalf("Failed to open builder database %s: %v", *builderDb, err)
+				log.Printf("Failed to open builder database %s: %v", *builderDb, err)
+				return 1
 			}
 			defer storage.Close()
 
@@ -446,21 +542,25 @@ func main() {
 			case "pipeline", "":
 				rawContent, err = storage.ExportPipelineXML(*exportName)
 			default:
-				log.Fatalf("Unsupported -export-type: %q (expected pipeline, options, or config)", *exportType)
+				log.Printf("Unsupported -export-type: %q (expected pipeline, options, or config)", *exportType)
+				return 1
 			}
 			if err != nil {
-				log.Fatalf("Failed exporting %s %q from %s: %v", *exportType, *exportName, *builderDb, err)
+				log.Printf("Failed exporting %s %q from %s: %v", *exportType, *exportName, *builderDb, err)
+				return 1
 			}
 		}
 
 		var finalBytes []byte
 		if *encryptedFlag {
 			if effectiveKey == "" {
-				log.Fatalf("Error: -encrypted was specified for export, but no key was provided. Specify -secure-key or set FLOW_SECURE_KEY.")
+				log.Printf("Error: -encrypted was specified for export, but no key was provided. Specify -secure-key or set FLOW_SECURE_KEY.")
+				return 1
 			}
 			armored, err := flowcrypto.EncryptArmored([]byte(rawContent), effectiveKey)
 			if err != nil {
-				log.Fatalf("Failed encrypting exported content: %v", err)
+				log.Printf("Failed encrypting exported content: %v", err)
+				return 1
 			}
 			finalBytes = []byte(armored)
 		} else {
@@ -476,9 +576,10 @@ func main() {
 			}
 		}
 		if err != nil {
-			log.Fatalf("Failed writing export file %s: %v", *exportFile, err)
+			log.Printf("Failed writing export file %s: %v", *exportFile, err)
+			return 1
 		}
-		return
+		return 0
 	}
 
 	// Handle -import-file flag: imports a pipeline, options, or config XML file into SQLite or external DB
@@ -489,7 +590,8 @@ func main() {
 		importSecOpts.Encrypted = false
 		plainData, verRes, err := LoadResourceVerified(context.Background(), *importFile, importSecOpts)
 		if err != nil {
-			log.Fatalf("Failed loading import file %s: %v", *importFile, err)
+			log.Printf("Failed loading import file %s: %v", *importFile, err)
+			return 1
 		}
 		if verRes != nil && verRes.Valid && *debug {
 			log.Printf("Import file digital signature verified: %s via %s (signer: %s)", verRes.Format, verRes.Algorithm, verRes.SignerInfo)
@@ -504,51 +606,59 @@ func main() {
 			contentToStore := string(plainData)
 			if *encryptedFlag {
 				if effectiveKey == "" {
-					log.Fatalf("Error: -encrypted was specified for database import, but no key was provided. Specify -secure-key or set FLOW_SECURE_KEY.")
+					log.Printf("Error: -encrypted was specified for database import, but no key was provided. Specify -secure-key or set FLOW_SECURE_KEY.")
+					return 1
 				}
 				contentToStore, err = flowcrypto.EncryptArmored(plainData, effectiveKey)
 				if err != nil {
-					log.Fatalf("Failed encrypting for database import: %v", err)
+					log.Printf("Failed encrypting for database import: %v", err)
+					return 1
 				}
 			}
 			err = importToDatabase(*dbDsn, *importType, targetName, "Imported via go-flow", contentToStore)
 			if err != nil {
-				log.Fatalf("Failed importing into database: %v", err)
+				log.Printf("Failed importing into database: %v", err)
+				return 1
 			}
 			fmt.Printf("Successfully imported %s %q into database from %s (encrypted: %t).\n", *importType, targetName, *importFile, *encryptedFlag)
 			if !*builderFlag {
-				return
+				return 0
 			}
 		} else {
 			storage, err := builder.NewStorage(*builderDb)
 			if err != nil {
-				log.Fatalf("Failed to open builder database %s: %v", *builderDb, err)
+				log.Printf("Failed to open builder database %s: %v", *builderDb, err)
+				return 1
 			}
 			defer storage.Close()
 
 			switch strings.ToLower(strings.TrimSpace(*importType)) {
 			case "options":
 				if err := storage.SaveOptionsFile(targetName, string(plainData)); err != nil {
-					log.Fatalf("Failed saving options file %q: %v", targetName, err)
+					log.Printf("Failed saving options file %q: %v", targetName, err)
+					return 1
 				}
 				fmt.Printf("Successfully imported options file %q from %s into %s.\n", targetName, *importFile, *builderDb)
 			case "config":
 				if err := storage.SaveConfigFile(targetName, string(plainData)); err != nil {
-					log.Fatalf("Failed saving config file %q: %v", targetName, err)
+					log.Printf("Failed saving config file %q: %v", targetName, err)
+					return 1
 				}
 				fmt.Printf("Successfully imported config file %q from %s into %s.\n", targetName, *importFile, *builderDb)
 			case "pipeline", "":
 				script, err := builder.ImportPipelineFromBytes(plainData, targetName, *importName, *importFile, storage)
 				if err != nil {
-					log.Fatalf("Failed to import %s: %v", *importFile, err)
+					log.Printf("Failed to import %s: %v", *importFile, err)
+					return 1
 				}
 				fmt.Printf("Successfully imported pipeline %q (ID: %d) from %s into %s.\n", script.Name, script.ID, *importFile, *builderDb)
 			default:
-				log.Fatalf("Unsupported -import-type: %q (expected pipeline, options, or config)", *importType)
+				log.Printf("Unsupported -import-type: %q (expected pipeline, options, or config)", *importType)
+				return 1
 			}
 
 			if !*builderFlag {
-				return
+				return 0
 			}
 		}
 	}
@@ -557,20 +667,17 @@ func main() {
 	if *builderFlag {
 		builder.SetTelemetryTables(pipeline_runs, pipeline_events)
 		if err := builder.StartServer(*builderPort, *builderDb); err != nil {
-			log.Fatalf("Failed to start builder: %v", err)
+			log.Printf("Failed to start builder: %v", err)
+			return 1
 		}
-		return
+		return 0
 	}
 
 	// 1. Optional XSD Validation Pass (runs xmllint if -xsd flag is provided)
 	if *xsdPath != "" {
 		if err := flow.ValidateXSD(*filePath, *xsdPath); err != nil {
-			outputJSON(&[]flow.ScriptResult{{
-				ScriptID:      "system",
-				ReturnCode:    1,
-				ResultsString: err.Error(),
-			}})
-			os.Exit(1)
+			outputSystemError(err.Error())
+			return 1
 		}
 	}
 
@@ -578,12 +685,8 @@ func main() {
 	ctx := context.Background()
 	fileBytes, verRes, err := LoadResourceVerified(ctx, *filePath, secOpts)
 	if err != nil {
-		outputJSON(&[]flow.ScriptResult{{
-			ScriptID:      "system",
-			ReturnCode:    1,
-			ResultsString: fmt.Sprintf("Error reading script file: %v", err),
-		}})
-		os.Exit(1)
+		outputSystemError(fmt.Sprintf("Error reading script file: %v", err))
+		return 1
 	}
 	if verRes != nil && verRes.Valid && *debug {
 		log.Printf("Digital signature verified successfully: %s via %s (signer: %s)", verRes.Format, verRes.Algorithm, verRes.SignerInfo)
@@ -592,48 +695,32 @@ func main() {
 	if *xsltPath != "" {
 		xsltBytes, err := os.ReadFile(*xsltPath)
 		if err != nil {
-			outputJSON(&[]flow.ScriptResult{{
-				ScriptID:      "system",
-				ReturnCode:    1,
-				ResultsString: fmt.Sprintf("Error reading XSLT file: %v", err),
-			}})
-			os.Exit(1)
+			outputSystemError(fmt.Sprintf("Error reading XSLT file: %v", err))
+			return 1
 		}
 
 		// Generate diagram prior to running XSLT transformation
 		diagram, err := generateMermaid(fileBytes)
 		if err != nil {
-			outputJSON(&[]flow.ScriptResult{{
-				ScriptID:      "system",
-				ReturnCode:    1,
-				ResultsString: fmt.Sprintf("Mermaid generation error: %v", err),
-			}})
-			os.Exit(1)
+			outputSystemError(fmt.Sprintf("Mermaid generation error: %v", err))
+			return 1
 		}
 
 		fileBytes, err = ProcessXSLT(fileBytes, xsltBytes, diagram, filePath)
 		if err != nil {
-			outputJSON(&[]flow.ScriptResult{{
-				ScriptID:      "system",
-				ReturnCode:    1,
-				ResultsString: fmt.Sprintf("XSLT processing error: %v", err),
-			}})
-			os.Exit(1)
+			outputSystemError(fmt.Sprintf("XSLT processing error: %v", err))
+			return 1
 		}
 		if *outFile != "" {
-			os.WriteFile(*outFile, fileBytes, 0644)
+			_ = os.WriteFile(*outFile, fileBytes, 0600)
 		}
-		os.Exit(0)
+		return 0
 	}
 
 	cfg, err := flow.ParseXMLConfig(fileBytes)
 	if err != nil {
-		outputJSON(&[]flow.ScriptResult{{
-			ScriptID:      "system",
-			ReturnCode:    1,
-			ResultsString: fmt.Sprintf("XML parsing error in script file: %v", err),
-		}})
-		os.Exit(1)
+		outputSystemError(fmt.Sprintf("XML parsing error in script file: %v", err))
+		return 1
 	}
 
 	varConfigs := cfg.Variables
@@ -646,12 +733,8 @@ func main() {
 		cfgSecOpts.SignaturePath = "" // Explicit -signature flag applies to pipeline file
 		configBytes, cfgVerRes, err := LoadResourceVerified(ctx, *configPath, cfgSecOpts)
 		if err != nil {
-			outputJSON(&[]flow.ScriptResult{{
-				ScriptID:      "system",
-				ReturnCode:    1,
-				ResultsString: fmt.Sprintf("Error reading config override file: %v", err),
-			}})
-			os.Exit(1)
+			outputSystemError(fmt.Sprintf("Error reading config override file: %v", err))
+			return 1
 		}
 		if cfgVerRes != nil && cfgVerRes.Valid && *debug {
 			log.Printf("Config digital signature verified: %s via %s (signer: %s)", cfgVerRes.Format, cfgVerRes.Algorithm, cfgVerRes.SignerInfo)
@@ -659,12 +742,8 @@ func main() {
 
 		overrideCfg, err := flow.ParseXMLConfig(configBytes)
 		if err != nil {
-			outputJSON(&[]flow.ScriptResult{{
-				ScriptID:      "system",
-				ReturnCode:    1,
-				ResultsString: fmt.Sprintf("XML parsing error in config file: %v", err),
-			}})
-			os.Exit(1)
+			outputSystemError(fmt.Sprintf("XML parsing error in config file: %v", err))
+			return 1
 		}
 
 		varConfigs = append(varConfigs, overrideCfg.Variables...)
@@ -675,12 +754,8 @@ func main() {
 
 	// 3. Semantic AST Validation Pass
 	if err := flow.ValidateAST(preflightNodes, flowNodes, dbConfigs); err != nil {
-		outputJSON(&[]flow.ScriptResult{{
-			ScriptID:      "system",
-			ReturnCode:    1,
-			ResultsString: err.Error(),
-		}})
-		os.Exit(1)
+		outputSystemError(err.Error())
+		return 1
 	}
 
 	if *validateOnly {
@@ -689,7 +764,7 @@ func main() {
 			ReturnCode:    0,
 			ResultsString: "XML pipeline schema (XSD) and AST structure are valid.",
 		}})
-		os.Exit(0)
+		return 0
 	}
 
 	// Select execution target node slice
@@ -704,23 +779,15 @@ func main() {
 	registry := flow.NewRegistry()
 
 	if err := registry.InitVariables(varConfigs); err != nil {
-		outputJSON(&[]flow.ScriptResult{{
-			ScriptID:      "system",
-			ReturnCode:    1,
-			ResultsString: err.Error(),
-		}})
-		os.Exit(1)
+		outputSystemError(err.Error())
+		return 1
 	}
 
 	applyVariableOverrides(registry, *varOverrides)
 
 	if err := registry.InitDatabases(dbConfigs); err != nil {
-		outputJSON(&[]flow.ScriptResult{{
-			ScriptID:      "system",
-			ReturnCode:    1,
-			ResultsString: err.Error(),
-		}})
-		os.Exit(1)
+		outputSystemError(err.Error())
+		return 1
 	}
 	defer registry.CloseDatabases()
 
@@ -775,7 +842,7 @@ func main() {
 			log.Printf("Warning: failed to open log_db connection: %v", err)
 		} else if err := db.PingContext(ctx); err != nil {
 			log.Printf("Warning: failed to ping log_db: %v", err)
-			db.Close()
+			_ = db.Close()
 		} else {
 			logDB = db
 			driverType = detectDriverType(logDB)
@@ -837,47 +904,19 @@ func main() {
 
 			// Make a quick attempt to log canceled into pipeline_run
 			if logDB != nil {
-				runID := ""
-				if dbSink != nil {
-					runID, _, _, _ = dbSink.RunDetails()
-					if runID == "" {
-						runID = dbSink.RunID()
-					}
-				}
-				if runID == "" {
-					runID = generateRunID()
-				}
-				userName, hostname := runtimeIdentity()
-				var dbSPID int64
-				var dbUser, appName, dbServer string
-				if dbSink != nil {
-					dbSPID, dbUser, appName = dbSink.SessionIdentity()
-					dbServer = dbSink.DBServer()
-				}
-				summary := RunSummaryRecord{
-					RunID:            runID,
-					FilePath:         resourceSourceLabel(*filePath),
-					ConfigPath:       resourceSourceLabel(*configPath),
-					Status:           "canceled",
-					StartedAt:        start,
-					FinishedAt:       time.Now().UTC(),
-					Duration:         time.Since(start),
-					TaskCount:        len(nodes),
-					UserName:         userName,
-					OSUserName:       userName,
-					DatabaseUserName: dbUser,
-					DBUserName:       dbUser,
-					DBServer:         dbServer,
-					SPID:             dbSPID,
-					ApplicationName:  appName,
-					Hostname:         hostname,
-					OptionsPath:      *optionsPath,
-					ErrorClass:       "canceled",
-					ErrorMessage:     "Pipeline execution interrupted by user (Control-C)",
-				}
-
 				logCtx, logCancel := context.WithTimeout(context.Background(), 3*time.Second)
-				if err := LogRunSummaryToDB(logCtx, logDB, driverType, summary, *debug); err != nil && *debug {
+				err := recordRunSummaryToDB(logCtx, logDB, driverType, dbSink, runSummaryParams{
+					FilePath:     *filePath,
+					ConfigPath:   *configPath,
+					OptionsPath:  *optionsPath,
+					Status:       "canceled",
+					StartedAt:    start,
+					TaskCount:    len(nodes),
+					ErrorClass:   "canceled",
+					ErrorMessage: "Pipeline execution interrupted by user (Control-C)",
+					Debug:        *debug,
+				})
+				if err != nil && *debug {
 					log.Printf("Failed to log canceled run summary to database: %v", err)
 				}
 				logCancel()
@@ -916,7 +955,7 @@ func main() {
 			execErr = err
 			if ctx.Err() != nil {
 				handleCancel()
-				return
+				return 1
 			}
 			if recErr := dbSink.RecordNodeOutputs(ctx, scriptResults); recErr != nil && *debug {
 				log.Printf("Failed to record node outputs to database: %v", recErr)
@@ -946,62 +985,31 @@ func main() {
 			results, execErr = executor.ExecuteRun(ctx, nodes)
 			if ctx.Err() != nil {
 				handleCancel()
-				return
+				return 1
 			}
 		}
 
-		if logDB != nil {
-			runID := results.RunID
-			if runID == "" && dbSink != nil {
-				runID = dbSink.RunID()
-			}
-			if runID == "" {
-				runID = generateRunID()
-			}
-			if results.UserName == "" || results.Hostname == "" {
-				userName, hostname := runtimeIdentity()
-				if results.UserName == "" {
-					results.UserName = userName
-				}
-				if results.Hostname == "" {
-					results.Hostname = hostname
-				}
-			}
-			var dbSPID int64
-			var dbUser, appName, dbServer string
-			if dbSink != nil {
-				dbSPID, dbUser, appName = dbSink.SessionIdentity()
-				dbServer = dbSink.DBServer()
-			}
-			summary := RunSummaryRecord{
-				RunID:            runID,
-				FilePath:         resourceSourceLabel(*filePath),
-				ConfigPath:       resourceSourceLabel(*configPath),
-				Status:           string(results.Status),
-				StartedAt:        results.StartedAt,
-				FinishedAt:       results.FinishedAt,
-				Duration:         results.FinishedAt.Sub(results.StartedAt),
-				TaskCount:        len(results.Nodes),
-				UserName:         results.UserName,
-				OSUserName:       results.UserName,
-				DatabaseUserName: dbUser,
-				DBUserName:       dbUser,
-				DBServer:         dbServer,
-				SPID:             dbSPID,
-				ApplicationName:  appName,
-				Hostname:         results.Hostname,
-				OptionsPath:      results.OptionsPath,
-				ErrorClass:       string(results.ErrorClass),
-				ErrorMessage:     results.ErrorMessage,
-			}
-			if err := LogRunSummaryToDB(ctx, logDB, driverType, summary, *debug); err != nil {
-				log.Printf("Failed to log run summary to database: %v", err)
-			}
+		if err := recordRunSummaryToDB(ctx, logDB, driverType, dbSink, runSummaryParams{
+			RunID:        results.RunID,
+			FilePath:     *filePath,
+			ConfigPath:   *configPath,
+			OptionsPath:  results.OptionsPath,
+			Status:       string(results.Status),
+			StartedAt:    results.StartedAt,
+			FinishedAt:   results.FinishedAt,
+			TaskCount:    len(results.Nodes),
+			UserName:     results.UserName,
+			Hostname:     results.Hostname,
+			ErrorClass:   string(results.ErrorClass),
+			ErrorMessage: results.ErrorMessage,
+			Debug:        *debug,
+		}); err != nil {
+			log.Printf("Failed to log run summary to database: %v", err)
 		}
 
 		if execErr != nil {
 			log.Printf("run %s finished with %s: %s", results.RunID, results.ErrorClass, results.ErrorMessage)
-			os.Exit(1)
+			return 1
 		}
 
 		outputStreamSummary(results, filePath, configPath)
@@ -1010,7 +1018,7 @@ func main() {
 		results, execErr := executor.Execute(ctx, nodes)
 		if ctx.Err() != nil {
 			handleCancel()
-			return
+			return 1
 		}
 
 		if dbSink != nil && dbSink.LogNodeOutput() {
@@ -1036,48 +1044,27 @@ func main() {
 					errMsg = execErr.Error()
 				}
 			}
-			if runID == "" {
-				runID = generateRunID()
-			}
 			if status == "" {
 				status = "succeeded"
 			}
-			userName, hostname := runtimeIdentity()
-
-			var dbSPID int64
-			var dbUser, appName, dbServer string
-			if dbSink != nil {
-				dbSPID, dbUser, appName = dbSink.SessionIdentity()
-				dbServer = dbSink.DBServer()
-			}
-			summary := RunSummaryRecord{
-				RunID:            runID,
-				FilePath:         resourceSourceLabel(*filePath),
-				ConfigPath:       resourceSourceLabel(*configPath),
-				Status:           status,
-				StartedAt:        start,
-				FinishedAt:       time.Now().UTC(),
-				Duration:         time.Now().UTC().Sub(start),
-				TaskCount:        len(nodes),
-				UserName:         userName,
-				OSUserName:       userName,
-				DatabaseUserName: dbUser,
-				DBUserName:       dbUser,
-				DBServer:         dbServer,
-				SPID:             dbSPID,
-				ApplicationName:  appName,
-				Hostname:         hostname,
-				OptionsPath:      *optionsPath,
-				ErrorClass:       errClass,
-				ErrorMessage:     errMsg,
-			}
-			if err := LogRunSummaryToDB(ctx, logDB, driverType, summary, *debug); err != nil {
+			if err := recordRunSummaryToDB(ctx, logDB, driverType, dbSink, runSummaryParams{
+				RunID:        runID,
+				FilePath:     *filePath,
+				ConfigPath:   *configPath,
+				OptionsPath:  *optionsPath,
+				Status:       status,
+				StartedAt:    start,
+				TaskCount:    len(nodes),
+				ErrorClass:   errClass,
+				ErrorMessage: errMsg,
+				Debug:        *debug,
+			}); err != nil {
 				log.Printf("Failed to log run summary to database: %v", err)
 			}
 		}
 
 		if execErr != nil {
-			os.Exit(1)
+			return 1
 		}
 
 		switch strings.ToLower(*format) {
@@ -1101,6 +1088,7 @@ func main() {
 
 	fmt.Println("Pipeline End Time:  ", end.Format("2006-01-02 15:04:05.000 UTC"))
 	fmt.Println("Pipeline Duration:  ", duration)
+	return 0
 }
 
 // resolveConnectionString expands {{variable_name}} templates using XML variables and CLI overrides
