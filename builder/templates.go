@@ -14,7 +14,7 @@ func BuildTemplate() (*template.Template, error) {
 	funcMap := template.FuncMap{
 		"toJS": func(v any) template.JS {
 			b, _ := json.Marshal(v)
-			return template.JS(b)
+			return template.JS(b) // #nosec G203 -- json.Marshal escapes <, >, & for safe JS embedding
 		},
 	}
 

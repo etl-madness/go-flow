@@ -74,7 +74,7 @@ func readInput(inputPath string) ([]byte, error) {
 	if inputPath == "" || inputPath == "-" {
 		return io.ReadAll(os.Stdin)
 	}
-	return os.ReadFile(inputPath)
+	return os.ReadFile(inputPath) // #nosec G304 -- CLI-specified input file path
 }
 
 func writeOutput(outputPath string, data []byte) error {
@@ -82,7 +82,7 @@ func writeOutput(outputPath string, data []byte) error {
 		_, err := os.Stdout.Write(data)
 		return err
 	}
-	return os.WriteFile(outputPath, data, 0644)
+	return os.WriteFile(outputPath, data, 0600) // #nosec G703 -- CLI-specified output file path
 }
 
 func writeSecretOutput(outputPath string, data []byte) error {
@@ -91,24 +91,24 @@ func writeSecretOutput(outputPath string, data []byte) error {
 		return err
 	}
 
-	file, err := os.OpenFile(outputPath, os.O_WRONLY|os.O_CREATE, 0600)
+	file, err := os.OpenFile(outputPath, os.O_WRONLY|os.O_CREATE, 0600) // #nosec G304 -- CLI-specified secret output file path
 	if err != nil {
 		return err
 	}
 	if err := file.Chmod(0600); err != nil {
-		file.Close()
+		_ = file.Close()
 		return err
 	}
 	if err := file.Truncate(0); err != nil {
-		file.Close()
+		_ = file.Close()
 		return err
 	}
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		file.Close()
+		_ = file.Close()
 		return err
 	}
 	if _, err := file.Write(data); err != nil {
-		file.Close()
+		_ = file.Close()
 		return err
 	}
 	return file.Close()
@@ -219,7 +219,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "Error saving private key to %s: %v\n", *outPrivFlag, err)
 			os.Exit(1)
 		}
-		if err := os.WriteFile(*outPubFlag, pubBytes, 0644); err != nil {
+		if err := os.WriteFile(*outPubFlag, pubBytes, 0600); err != nil {
 			fmt.Fprintf(os.Stderr, "Error saving public key to %s: %v\n", *outPubFlag, err)
 			os.Exit(1)
 		}
@@ -241,7 +241,7 @@ func main() {
 				fmt.Fprintf(os.Stderr, "Error generating self-signed certificate: %v\n", err)
 				os.Exit(1)
 			}
-			if err := os.WriteFile(*outCertFlag, certBytes, 0644); err != nil {
+			if err := os.WriteFile(*outCertFlag, certBytes, 0600); err != nil {
 				fmt.Fprintf(os.Stderr, "Error saving certificate to %s: %v\n", *outCertFlag, err)
 				os.Exit(1)
 			}
@@ -267,7 +267,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "Error: missing private key for signing. Specify -private-key (or -priv).\n")
 			os.Exit(1)
 		}
-		privKeyBytes, err := os.ReadFile(effectivePrivKey)
+		privKeyBytes, err := os.ReadFile(effectivePrivKey) // #nosec G304 -- CLI-specified private key path
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error reading private key %s: %v\n", effectivePrivKey, err)
 			os.Exit(1)
@@ -304,7 +304,7 @@ func main() {
 	if action == "verify" {
 		var keyOrCertBytes []byte
 		if effectivePubKey != "" {
-			keyOrCertBytes, err = os.ReadFile(effectivePubKey)
+			keyOrCertBytes, err = os.ReadFile(effectivePubKey) // #nosec G304 -- CLI-specified public key path
 		} else if *certFlag != "" {
 			keyOrCertBytes, err = os.ReadFile(*certFlag)
 		} else if *keyringFlag != "" {
@@ -371,7 +371,7 @@ func main() {
 			os.Exit(1)
 		}
 
-		sigBytes, err := os.ReadFile(effectiveSigFile)
+		sigBytes, err := os.ReadFile(effectiveSigFile) // #nosec G304 -- CLI-specified or companion signature file path
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error reading signature file %s: %v\n", effectiveSigFile, err)
 			os.Exit(1)

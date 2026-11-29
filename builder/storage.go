@@ -87,7 +87,7 @@ func NewStorage(dbPath string) (*Storage, error) {
 
 	s := &Storage{db: db}
 	if err := s.migrate(); err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, fmt.Errorf("migration error: %w", err)
 	}
 
@@ -510,7 +510,7 @@ func (s *Storage) UpdateNodeWithSection(id int64, section string, attributes map
 					childIDs = append(childIDs, cid)
 				}
 			}
-			rows.Close()
+			_ = rows.Close()
 			for _, cid := range childIDs {
 				if _, err := s.db.Exec("UPDATE pipeline_nodes SET section = ? WHERE id = ?", section, cid); err != nil {
 					return err
@@ -549,7 +549,7 @@ func (s *Storage) DeleteNode(id int64) error {
 				childIDs = append(childIDs, cid)
 			}
 		}
-		rows.Close()
+		_ = rows.Close()
 
 		for _, cid := range childIDs {
 			if err := deleteDescendants(cid); err != nil {
@@ -741,11 +741,20 @@ func (s *Storage) PurgeDatabase() (*Script, error) {
 	}
 	defer tx.Rollback()
 
-	tables := []string{"pipeline_nodes", "scripts", "config_files", "options_files", "saved_database_connections"}
-	for _, tbl := range tables {
-		if _, err := tx.Exec("DELETE FROM " + tbl); err != nil {
+	deleteStmts := []struct {
+		name string
+		stmt string
+	}{
+		{"pipeline_nodes", "DELETE FROM pipeline_nodes"},
+		{"scripts", "DELETE FROM scripts"},
+		{"config_files", "DELETE FROM config_files"},
+		{"options_files", "DELETE FROM options_files"},
+		{"saved_database_connections", "DELETE FROM saved_database_connections"},
+	}
+	for _, d := range deleteStmts {
+		if _, err := tx.Exec(d.stmt); err != nil {
 			s.mu.Unlock()
-			return nil, fmt.Errorf("failed to clear table %s: %w", tbl, err)
+			return nil, fmt.Errorf("failed to clear table %s: %w", d.name, err)
 		}
 	}
 	_, _ = tx.Exec("DELETE FROM sqlite_sequence WHERE name IN ('scripts', 'pipeline_nodes', 'config_files', 'options_files', 'saved_database_connections')")

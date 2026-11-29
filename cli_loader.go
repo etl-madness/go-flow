@@ -22,11 +22,6 @@ type FlowCLIOptions struct {
 	Options XMLOptions `xml:"options"`
 }
 
-// applyXMLOptions parses the specified XML file wrapped in <flow_cli_options><options>
-// and sets any flags that were not explicitly passed on the command line.
-func applyXMLOptions(optionsPath string) error {
-	return applyXMLOptionsSecure(optionsPath, false, "")
-}
 
 // applyXMLOptionsSecure parses the specified XML file wrapped in <flow_cli_options><options>
 // with optional decryption for encrypted resources.

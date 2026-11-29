@@ -67,10 +67,6 @@ func (s *Server) Port() int {
 	return s.port
 }
 
-func (s *Server) generateCSRFToken() string {
-	// Deprecated: CSRF validation now relies on X-Requested-With header
-	return ""
-}
 
 func NewServer(storage *Storage, port int) (*Server, error) {
 	tmpl, err := BuildTemplate()
@@ -179,7 +175,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	data.AllScripts = scripts
 	data.Components = s.catalog.Components
 	data.Categories = s.catalog.Categories
-	data.CatalogJSON = template.JS(catJSON)
+	data.CatalogJSON = template.JS(catJSON) // #nosec G203 -- json.Marshal escapes <, >, & for safe JS embedding
 	data.DefaultConfigContent = configContent
 	data.DefaultOptionsContent = optionsContent
 
@@ -239,7 +235,7 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 				s.sessionsMu.Unlock()
 
 				isSecure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
-				http.SetCookie(w, &http.Cookie{
+				http.SetCookie(w, &http.Cookie{ // #nosec G124 -- builder binds to 127.0.0.1 over HTTP by default; Secure is set dynamically for HTTPS
 					Name:     sessionCookieName,
 					Value:    sessionID,
 					Path:     "/",
@@ -257,7 +253,7 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 				if len(q) > 0 {
 					target += "?" + q.Encode()
 				}
-				http.Redirect(w, r, target, http.StatusSeeOther)
+				http.Redirect(w, r, target, http.StatusSeeOther) // #nosec G710 -- target is always rooted at "/" with query params only
 				return
 			}
 
@@ -360,7 +356,7 @@ func (s *Server) sanitizePath(path string) (string, error) {
 
 func (s *Server) sanitizeWritePath(filename string) (string, error) {
 	sandboxDir := "exports"
-	if err := os.MkdirAll(sandboxDir, 0755); err != nil {
+	if err := os.MkdirAll(sandboxDir, 0750); err != nil {
 		return "", fmt.Errorf("failed to create sandbox directory: %w", err)
 	}
 
@@ -476,7 +472,7 @@ func (s *Server) handleGetNode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(node)
+	_ = json.NewEncoder(w).Encode(node)
 }
 
 func (s *Server) handleDeleteNode(w http.ResponseWriter, r *http.Request) {
@@ -576,7 +572,7 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	xmlContent := GenerateXML(activeScript.Name, varNodes, dbNodes, preNodes, flowNodes)
 
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	w.Write([]byte(xmlContent))
+	_, _ = w.Write([]byte(xmlContent))
 }
 
 func (s *Server) handleNewScript(w http.ResponseWriter, r *http.Request) {
@@ -605,7 +601,7 @@ func (s *Server) handleNewScript(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(script)
+	_ = json.NewEncoder(w).Encode(script)
 }
 
 func (s *Server) handleCopyScript(w http.ResponseWriter, r *http.Request) {
@@ -634,7 +630,7 @@ func (s *Server) handleCopyScript(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success": true,
 		"script":  cloned,
 	})
@@ -682,7 +678,7 @@ func (s *Server) handleDeleteScript(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success":        true,
 		"next_script_id": nextScriptID,
 		"remaining":      remaining,
@@ -700,7 +696,7 @@ func (s *Server) handleListScripts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(scripts)
+	_ = json.NewEncoder(w).Encode(scripts)
 }
 
 func (s *Server) handleImportScript(w http.ResponseWriter, r *http.Request) {
@@ -741,7 +737,7 @@ func (s *Server) handleImportScript(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate against flow.ValidateAST
-	fileBytes, err := os.ReadFile(absPath)
+	fileBytes, err := os.ReadFile(absPath) // #nosec G304 -- absPath is restricted to working directory by sanitizePath and .xml extension check
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to read file: %v", err), http.StatusInternalServerError)
 		return
@@ -765,7 +761,7 @@ func (s *Server) handleImportScript(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success": true,
 		"script":  imported,
 	})
@@ -788,7 +784,7 @@ func (s *Server) handlePurgeDatabase(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success":           true,
 		"message":           "Database successfully purged and reset to factory defaults",
 		"default_script_id": defaultScript.ID,
@@ -849,7 +845,7 @@ func (s *Server) handleListDatabases(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(conns)
+	_ = json.NewEncoder(w).Encode(conns)
 }
 
 func (s *Server) handleSaveDatabase(w http.ResponseWriter, r *http.Request) {
@@ -875,7 +871,7 @@ func (s *Server) handleSaveDatabase(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success":    true,
 		"message":    "Database connection saved successfully",
 		"connection": saved,
@@ -906,7 +902,7 @@ func (s *Server) handleDeleteDatabase(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success": true,
 		"message": "Database connection deleted successfully",
 	})
@@ -956,7 +952,7 @@ func (s *Server) handleTestDatabase(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	if testErr != nil {
-		json.NewEncoder(w).Encode(map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   testErr.Error(),
 			"latency": latency,
@@ -964,7 +960,7 @@ func (s *Server) handleTestDatabase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	json.NewEncoder(w).Encode(map[string]any{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success": true,
 		"message": fmt.Sprintf("Connected successfully (%dms latency)", latency),
 		"latency": latency,
@@ -1024,7 +1020,7 @@ func (s *Server) handleListLogRuns(w http.ResponseWriter, r *http.Request) {
 	db, err := sql.Open(conn.Driver, conn.ConnectionString)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to open connection: %v", err),
 			"runs":    []PipelineRunRecord{},
@@ -1035,7 +1031,7 @@ func (s *Server) handleListLogRuns(w http.ResponseWriter, r *http.Request) {
 
 	if err := db.PingContext(ctx); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   fmt.Sprintf("Could not connect to database: %v", err),
 			"runs":    []PipelineRunRecord{},
@@ -1048,7 +1044,7 @@ func (s *Server) handleListLogRuns(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
 		if errors.Is(err, ErrTableNotFound) {
-			json.NewEncoder(w).Encode(map[string]any{
+			_ = json.NewEncoder(w).Encode(map[string]any{
 				"success":      true,
 				"table_exists": false,
 				"runs":         []PipelineRunRecord{},
@@ -1056,7 +1052,7 @@ func (s *Server) handleListLogRuns(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to query %s: %v", runsTable, err),
 			"runs":    []PipelineRunRecord{},
@@ -1068,7 +1064,7 @@ func (s *Server) handleListLogRuns(w http.ResponseWriter, r *http.Request) {
 		runs = []PipelineRunRecord{}
 	}
 
-	json.NewEncoder(w).Encode(map[string]any{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success":      true,
 		"table_exists": true,
 		"runs":         runs,
@@ -1100,7 +1096,7 @@ func (s *Server) handleListLogEvents(w http.ResponseWriter, r *http.Request) {
 	db, err := sql.Open(conn.Driver, conn.ConnectionString)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to open connection: %v", err),
 			"events":  []PipelineEventRecord{},
@@ -1111,7 +1107,7 @@ func (s *Server) handleListLogEvents(w http.ResponseWriter, r *http.Request) {
 
 	if err := db.PingContext(ctx); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   fmt.Sprintf("Could not connect to database: %v", err),
 			"events":  []PipelineEventRecord{},
@@ -1124,7 +1120,7 @@ func (s *Server) handleListLogEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
 		if errors.Is(err, ErrTableNotFound) {
-			json.NewEncoder(w).Encode(map[string]any{
+			_ = json.NewEncoder(w).Encode(map[string]any{
 				"success":      true,
 				"table_exists": false,
 				"events":       []PipelineEventRecord{},
@@ -1132,7 +1128,7 @@ func (s *Server) handleListLogEvents(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to query %s: %v", eventsTable, err),
 			"events":  []PipelineEventRecord{},
@@ -1144,7 +1140,7 @@ func (s *Server) handleListLogEvents(w http.ResponseWriter, r *http.Request) {
 		events = []PipelineEventRecord{}
 	}
 
-	json.NewEncoder(w).Encode(map[string]any{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success":      true,
 		"table_exists": true,
 		"events":       events,
@@ -1195,7 +1191,7 @@ func (s *Server) handleSaveFile(w http.ResponseWriter, r *http.Request) {
 
 	xmlContent := GenerateXML(script.Name, varNodes, dbNodes, preNodes, flowNodes)
 
-	if err := os.WriteFile(writePath, []byte(xmlContent), 0644); err != nil {
+	if err := os.WriteFile(writePath, []byte(xmlContent), 0600); err != nil {
 		http.Error(w, fmt.Sprintf("Failed to write file: %v", err), http.StatusInternalServerError)
 		return
 	}
@@ -1246,7 +1242,7 @@ func (s *Server) handleSaveSettings(w http.ResponseWriter, r *http.Request, save
 		return
 	}
 
-	_ = os.WriteFile(writePath, []byte(req.Content), 0644)
+	_ = os.WriteFile(writePath, []byte(req.Content), 0600)
 
 	w.WriteHeader(http.StatusOK)
 }
@@ -1363,7 +1359,7 @@ func (s *Server) handleQuickFiles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	files := []string{}
-	_ = filepath.WalkDir(cleanRoot, func(path string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(cleanRoot, func(path string, d fs.DirEntry, err error) error { // #nosec G703 -- cleanRoot is validated within working directory by sanitizePath
 		if err != nil {
 			return nil
 		}
@@ -1407,7 +1403,7 @@ func (s *Server) serveDocFile(w http.ResponseWriter, r *http.Request, docFilenam
 	var content []byte
 	var foundPath string
 	for _, p := range candidates {
-		if b, err := os.ReadFile(p); err == nil && len(b) > 0 {
+		if b, err := os.ReadFile(p); err == nil && len(b) > 0 { // #nosec G304 -- candidates are constructed from hardcoded doc filenames
 			content = b
 			foundPath = filepath.ToSlash(p)
 			break
@@ -1562,7 +1558,7 @@ func (s *Server) handleExecuteStream(w http.ResponseWriter, r *http.Request) {
 					preNodes, _ := s.storage.GetNodeTree(script.ID, "preflight")
 					flowNodes, _ := s.storage.GetNodeTree(script.ID, "flow")
 					xmlContent := GenerateXML(script.Name, varNodes, dbNodes, preNodes, flowNodes)
-					if err := os.WriteFile(scriptFile, []byte(xmlContent), 0644); err != nil {
+					if err := os.WriteFile(scriptFile, []byte(xmlContent), 0600); err != nil { // #nosec G703 -- scriptFile is validated by isAllowedScriptWritePath
 						sendSSE("done", map[string]any{"type": "done", "status": "ERROR", "error": fmt.Sprintf("Failed to write draft XML: %v", err)})
 						return
 					}
@@ -1582,7 +1578,7 @@ func (s *Server) handleExecuteStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			scriptFile = sanitized
-			if _, err := os.Stat(scriptFile); os.IsNotExist(err) {
+			if _, err := os.Stat(scriptFile); os.IsNotExist(err) { // #nosec G703 -- scriptFile is validated by sanitizeExecutionPath
 				sendSSE("done", map[string]any{"type": "done", "status": "ERROR", "error": fmt.Sprintf("Script file not found: %s", scriptFile)})
 				return
 			}
@@ -1599,7 +1595,7 @@ func (s *Server) handleExecuteStream(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		configFile = sanitized
-		if _, err := os.Stat(configFile); os.IsNotExist(err) {
+		if _, err := os.Stat(configFile); os.IsNotExist(err) { // #nosec G703 -- configFile is validated by sanitizeExecutionPath
 			sendSSE("done", map[string]any{"type": "done", "status": "ERROR", "error": fmt.Sprintf("Config file not found: %s", configFile)})
 			return
 		}
@@ -1612,8 +1608,15 @@ func (s *Server) handleExecuteStream(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		optionsFile = sanitized
-		if _, err := os.Stat(optionsFile); os.IsNotExist(err) {
+		if _, err := os.Stat(optionsFile); os.IsNotExist(err) { // #nosec G703 -- optionsFile is validated by sanitizeExecutionPath
 			sendSSE("done", map[string]any{"type": "done", "status": "ERROR", "error": fmt.Sprintf("Options file not found: %s", optionsFile)})
+			return
+		}
+	}
+
+	for _, p := range []string{scriptFile, configFile, optionsFile} {
+		if strings.HasPrefix(p, "-") {
+			sendSSE("done", map[string]any{"type": "done", "status": "ERROR", "error": fmt.Sprintf("Invalid file path %q: paths must not start with '-'", p)})
 			return
 		}
 	}
@@ -1657,7 +1660,7 @@ func (s *Server) handleExecuteStream(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, exePath, args...)
+	cmd := exec.CommandContext(ctx, exePath, args...) // #nosec G204,G702 -- exePath is os.Executable(); all args are allowlisted flags with sanitized paths
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		sendSSE("done", map[string]any{"type": "done", "status": "ERROR", "error": err.Error(), "duration": time.Since(startTime).String()})
@@ -1834,7 +1837,8 @@ func (s *Server) Serve(listener net.Listener) error {
 	}
 
 	srv := &http.Server{
-		Handler: s.Handler(),
+		Handler:           s.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	return srv.Serve(listener)
@@ -1848,14 +1852,14 @@ func StartServer(port int, dbPath string) error {
 
 	srv, err := NewServer(storage, port)
 	if err != nil {
-		storage.Close()
+		_ = storage.Close()
 		return fmt.Errorf("failed to create builder server: %w", err)
 	}
 
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
-		storage.Close()
+		_ = storage.Close()
 		return fmt.Errorf("failed to bind builder server to %s: %w", addr, err)
 	}
 	defer listener.Close()
@@ -1872,25 +1876,17 @@ func StartServer(port int, dbPath string) error {
 	}()
 
 	err = srv.Serve(listener)
-	storage.Close()
+	_ = storage.Close()
 	return err
 }
 
 func openBrowser(url string) {
-	var cmd string
-	var args []string
-
 	switch runtime.GOOS {
 	case "windows":
-		cmd = "rundll32"
-		args = []string{"url.dll,FileProtocolHandler", url}
+		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start() // #nosec G204 -- opens local loopback builder URL
 	case "darwin":
-		cmd = "open"
-		args = []string{url}
+		_ = exec.Command("open", url).Start() // #nosec G204 -- opens local loopback builder URL
 	default:
-		cmd = "xdg-open"
-		args = []string{url}
+		_ = exec.Command("xdg-open", url).Start() // #nosec G204 -- opens local loopback builder URL
 	}
-
-	_ = exec.Command(cmd, args...).Start()
 }

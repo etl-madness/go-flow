@@ -112,11 +112,11 @@ func (r *defaultURIResolver) resolve(rawURI string) (io.ReadCloser, error) {
 			return nil, err
 		}
 		if resp.StatusCode == http.StatusNotFound {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			return nil, os.ErrNotExist
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			return nil, fmt.Errorf("HTTP error %d: %s", resp.StatusCode, resp.Status)
 		}
 		defer resp.Body.Close()
@@ -153,7 +153,7 @@ func (r *defaultURIResolver) resolve(rawURI string) (io.ReadCloser, error) {
 		return nil, fmt.Errorf("access denied: requested path %q is outside the working directory", filePath)
 	}
 
-	f, err := os.Open(absPath)
+	f, err := os.Open(absPath) // #nosec G304 -- absPath is restricted to working directory above
 	if err != nil {
 		return nil, err
 	}
