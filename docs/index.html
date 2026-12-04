@@ -814,10 +814,42 @@
                 </div>
                 <div class="doc-card">
                     <div>
+                        <h4><a href="lock.md">Distributed Mutual-Exclusion Locks (&lt;lock&gt;)</a></h4>
+                        <p>Acquires distributed locks across Redis, etcd, Postgres, MSSQL, MySQL, SQLite, or Oracle with <code>timeout</code> and lease <code>ttl</code> before running child steps.</p>
+                    </div>
+                    <div class="doc-meta"><span>lock.md</span><span>Concurrency</span></div>
+                </div>
+                <div class="doc-card">
+                    <div>
                         <h4><a href="assert.md">Declarative Assertions (&lt;assert&gt;)</a></h4>
                         <p>Data quality gates with <code>halt</code> vs. <code>warn</code> policies, failure flag variables (<code>fail_var</code>), and nested <code>&lt;on_failure&gt;</code> recovery blocks.</p>
                     </div>
                     <div class="doc-meta"><span>assert.md</span><span>Quality Gate</span></div>
+                </div>
+            </div>
+
+            <h3 class="cat-title">3.5b Hadoop &amp; Big Data Ecosystem</h3>
+            <div class="doc-grid">
+                <div class="doc-card">
+                    <div>
+                        <h4><a href="hadoop.md">Hadoop Ecosystem &amp; HDFS Operations (&lt;hdfs&gt;)</a></h4>
+                        <p>Pure-Go HDFS RPC, WebHDFS/Knox, Hive/Impala/SparkSQL, Trino drivers, Kerberos/SPNEGO auth, and HDFS-staged <code>&lt;sql_bulk&gt;</code> loading.</p>
+                    </div>
+                    <div class="doc-meta"><span>hadoop.md</span><span>Hadoop / HDFS</span></div>
+                </div>
+                <div class="doc-card">
+                    <div>
+                        <h4><a href="hadoop_job.md">Hadoop &amp; Apache Livy Jobs (&lt;hadoop_job&gt; / &lt;livy&gt;)</a></h4>
+                        <p>Submitting, polling, and canceling Spark Scala/Java JAR and PySpark batch jobs via Apache Livy or YARN with SPNEGO/Kerberos auth.</p>
+                    </div>
+                    <div class="doc-meta"><span>hadoop_job.md</span><span>Spark / Livy</span></div>
+                </div>
+                <div class="doc-card">
+                    <div>
+                        <h4><a href="yarn_job.md">YARN ResourceManager Jobs (&lt;yarn_job&gt;)</a></h4>
+                        <p>Direct YARN REST API application submission, status polling, diagnostics capture, and automatic remote kill on timeout or cancellation.</p>
+                    </div>
+                    <div class="doc-meta"><span>yarn_job.md</span><span>YARN</span></div>
                 </div>
             </div>
 
@@ -1052,10 +1084,15 @@
                         <tr><td>Control Flow</td><td><code>&lt;foreach&gt;</code> / <code>&lt;loop&gt;</code></td><td>SQL dataset cursor iteration (O(1) streaming or buffered)</td><td><a href="foreach.md">foreach.md</a></td></tr>
                         <tr><td>Control Flow</td><td><code>&lt;while&gt;</code></td><td>Conditional polling / pagination loop with <code>max_iterations</code> guard</td><td><a href="while.md">while.md</a></td></tr>
                         <tr><td>Control Flow</td><td><code>&lt;parallel&gt;</code></td><td>Concurrent worker pool (<code>max_threads</code>) with thread-isolated variables</td><td><a href="parallel.md">parallel.md</a></td></tr>
+                        <tr><td>Control Flow</td><td><code>&lt;lock&gt;</code></td><td>Distributed mutual-exclusion lock container (Redis, etcd, SQL advisory/lease locks)</td><td><a href="lock.md">lock.md</a></td></tr>
                         <tr><td>Quality Gate</td><td><code>&lt;assert&gt;</code></td><td>State invariant check (<code>halt</code> or <code>warn</code>) with <code>&lt;on_failure&gt;</code> fallback block</td><td><a href="assert.md">assert.md</a></td></tr>
-                        <tr><td>Database &amp; KV</td><td><code>&lt;sql&gt;</code></td><td>Single or multi-statement SQL query/DML execution</td><td><a href="sql.md">sql.md</a></td></tr>
-                        <tr><td>Database &amp; KV</td><td><code>&lt;sql_bulk&gt;</code></td><td>High-speed O(1) cross-database streaming bulk copy</td><td><a href="sql_bulk.md">sql_bulk.md</a></td></tr>
+                        <tr><td>Database &amp; KV</td><td><code>&lt;sql&gt;</code></td><td>Single or multi-statement SQL query/DML execution (incl. Hive, Impala, SparkSQL, Trino)</td><td><a href="sql.md">sql.md</a></td></tr>
+                        <tr><td>Database &amp; KV</td><td><code>&lt;sql_bulk&gt;</code></td><td>High-speed O(1) cross-database streaming bulk copy (incl. HDFS <code>stage_store</code>)</td><td><a href="sql_bulk.md">sql_bulk.md</a></td></tr>
                         <tr><td>Database &amp; KV</td><td><code>&lt;kv&gt;</code> / <code>&lt;kv_bulk&gt;</code></td><td>NoSQL Key-Value operations &amp; SQL-to-KV bulk streaming (<code>bbolt</code>, <code>badger</code>, <code>redis</code>, <code>etcd</code>)</td><td><a href="kv.md">kv.md</a></td></tr>
+                        <tr><td>Hadoop &amp; Big Data</td><td><code>&lt;hdfs&gt;</code></td><td>Pure-Go HDFS / WebHDFS / Knox filesystem operations (<code>list</code>, <code>stat</code>, <code>mkdir</code>, <code>get</code>, <code>put</code>, <code>move</code>, <code>delete</code>)</td><td><a href="hadoop.md">hadoop.md</a></td></tr>
+                        <tr><td>Hadoop &amp; Big Data</td><td><code>&lt;hadoop_job&gt;</code></td><td>Unified Hadoop batch job submission &amp; polling via Apache Livy or YARN</td><td><a href="hadoop_job.md">hadoop_job.md</a></td></tr>
+                        <tr><td>Hadoop &amp; Big Data</td><td><code>&lt;livy&gt;</code></td><td>Apache Livy Spark JAR / PySpark batch submission alias (<code>engine="livy"</code>)</td><td><a href="hadoop_job.md">hadoop_job.md</a></td></tr>
+                        <tr><td>Hadoop &amp; Big Data</td><td><code>&lt;yarn_job&gt;</code></td><td>YARN ResourceManager REST API application submission alias (<code>engine="yarn"</code>)</td><td><a href="yarn_job.md">yarn_job.md</a></td></tr>
                         <tr><td>Code &amp; Templates</td><td><code>&lt;script&gt;</code></td><td>Embedded Go (<code>Yaegi</code>) &amp; Lua (<code>Gopher-Lua</code>), plus shell scripts (<code>pwsh</code>, <code>bash</code>, <code>cmd</code>, <code>zsh</code>, <code>csx</code>)</td><td><a href="script.md">script.md</a> / <a href="lua.md">lua.md</a></td></tr>
                         <tr><td>Code &amp; Templates</td><td><code>&lt;template&gt;</code></td><td>Go <code>text/template</code> dynamic text/SQL/JSON rendering</td><td><a href="template.md">template.md</a></td></tr>
                         <tr><td>Code &amp; Templates</td><td><code>&lt;template_html&gt;</code></td><td>Go <code>html/template</code> XSS-safe HTML rendering</td><td><a href="template_html.md">template_html.md</a></td></tr>

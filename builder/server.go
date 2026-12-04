@@ -1486,6 +1486,12 @@ func (s *Server) handleComponentDoc(w http.ResponseWriter, r *http.Request) {
 		"if":                 {"if_then_else.md", "docs_if_then_else.md"},
 		"if_then_else":       {"if_then_else.md", "docs_if_then_else.md"},
 		"if-then-else":       {"if_then_else.md", "docs_if_then_else.md"},
+		"lock":               {"lock.md", "docs_lock.md"},
+		"hdfs":               {"hadoop.md", "docs_hadoop.md"},
+		"hadoop":             {"hadoop.md", "docs_hadoop.md"},
+		"hadoop_job":         {"hadoop_job.md", "docs_hadoop_job.md"},
+		"livy":               {"hadoop_job.md", "docs_hadoop_job.md"},
+		"yarn_job":           {"yarn_job.md", "docs_yarn_job.md"},
 	}
 
 	files, ok := docMap[topic]
@@ -1807,6 +1813,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/docs/if", s.requireAuth(s.handleComponentDoc))
 	mux.HandleFunc("/api/docs/if-then-else", s.requireAuth(s.handleComponentDoc))
 	mux.HandleFunc("/api/docs/if_then_else", s.requireAuth(s.handleComponentDoc))
+	mux.HandleFunc("/api/docs/lock", s.requireAuth(s.handleComponentDoc))
+	mux.HandleFunc("/api/docs/hdfs", s.requireAuth(s.handleComponentDoc))
+	mux.HandleFunc("/api/docs/hadoop", s.requireAuth(s.handleComponentDoc))
+	mux.HandleFunc("/api/docs/hadoop-job", s.requireAuth(s.handleComponentDoc))
+	mux.HandleFunc("/api/docs/hadoop_job", s.requireAuth(s.handleComponentDoc))
+	mux.HandleFunc("/api/docs/livy", s.requireAuth(s.handleComponentDoc))
+	mux.HandleFunc("/api/docs/yarn-job", s.requireAuth(s.handleComponentDoc))
+	mux.HandleFunc("/api/docs/yarn_job", s.requireAuth(s.handleComponentDoc))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")

@@ -109,11 +109,12 @@
     </div>
 </div>
 
-{{else if or (eq .NodeType "group") (eq .NodeType "parallel") (eq .NodeType "foreach") (eq .NodeType "loop") (eq .NodeType "while")}}
-<!-- General Container Cards (group, parallel, foreach, while) -->
+{{else if or (eq .NodeType "group") (eq .NodeType "parallel") (eq .NodeType "foreach") (eq .NodeType "loop") (eq .NodeType "while") (eq .NodeType "lock")}}
+<!-- General Container Cards (group, parallel, foreach, while, lock) -->
 <div class="node-card bg-slate-950/80 border 
     {{if eq .NodeType "group"}}border-sky-900/50 hover:border-sky-700/60
     {{else if eq .NodeType "parallel"}}border-purple-900/50 hover:border-purple-700/60
+    {{else if eq .NodeType "lock"}}border-indigo-900/50 hover:border-indigo-700/60
     {{else}}border-teal-900/50 hover:border-teal-700/60{{end}} rounded-xl p-3.5 mb-3 shadow-md transition"
      data-node-id="{{.ID}}" data-section="{{.Section}}" data-type="{{.NodeType}}" {{if .Attributes.name}}data-name="{{.Attributes.name}}"{{end}}>
     <!-- Container Header -->
@@ -127,6 +128,7 @@
                     <span class="text-xs font-mono font-bold px-2 py-0.5 rounded
                         {{if eq .NodeType "group"}}text-sky-400 bg-sky-950/60 border border-sky-800/60
                         {{else if eq .NodeType "parallel"}}text-purple-400 bg-purple-950/60 border border-purple-800/60
+                        {{else if eq .NodeType "lock"}}text-indigo-400 bg-indigo-950/60 border border-indigo-800/60
                         {{else}}text-teal-400 bg-teal-950/60 border border-teal-800/60{{end}}">
                         &lt;{{.NodeType}}&gt;
                     </span>
@@ -139,6 +141,7 @@
                         {{if eq .NodeType "group"}}Transaction / Group
                         {{else if eq .NodeType "parallel"}}Parallel Execution
                         {{else if eq .NodeType "while"}}While Loop
+                        {{else if eq .NodeType "lock"}}Distributed Lock
                         {{else}}Iteration Loop{{end}}
                     </span>
                     {{if eq .Attributes.transaction "true"}}
@@ -146,6 +149,9 @@
                     {{end}}
                     {{if .Attributes.max_threads}}
                         <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800">threads: {{.Attributes.max_threads}}</span>
+                    {{end}}
+                    {{if and (eq .NodeType "lock") .Attributes.key}}
+                        <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-indigo-950 text-indigo-300 border border-indigo-800">🔒 {{.Attributes.key}}</span>
                     {{end}}
                 </div>
                 <div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate max-w-lg">
@@ -166,6 +172,8 @@
             <button type="button" onclick="openDocModal('while')" class="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-cyan-300 border border-slate-700/60 rounded text-xs cursor-pointer" title="Open While Loop &amp; Polling Guide">📖</button>
             {{else if eq .NodeType "parallel"}}
             <button type="button" onclick="openDocModal('parallel')" class="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-cyan-300 border border-slate-700/60 rounded text-xs cursor-pointer" title="Open Parallel Execution &amp; Concurrency Guide">📖</button>
+            {{else if eq .NodeType "lock"}}
+            <button type="button" onclick="openDocModal('lock')" class="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-indigo-400 hover:text-indigo-300 border border-slate-700/60 rounded text-xs cursor-pointer" title="Open Distributed Lock Guide">📖</button>
             {{end}}
             <button onclick="moveNode({{.ID}}, 'up')" class="p-1 hover:bg-slate-800 text-slate-400 hover:text-white rounded text-xs" title="Move Up">▲</button>
             <button onclick="moveNode({{.ID}}, 'down')" class="p-1 hover:bg-slate-800 text-slate-400 hover:text-white rounded text-xs" title="Move Down">▼</button>
@@ -188,6 +196,7 @@
                 {{if eq .NodeType "group"}}Group Steps (sequential)
                 {{else if eq .NodeType "parallel"}}Parallel Steps (concurrent)
                 {{else if eq .NodeType "while"}}While Loop Steps
+                {{else if eq .NodeType "lock"}}Locked Steps (mutual exclusion)
                 {{else}}Iteration Steps{{end}}
             </span>
             <button onclick="openComponentPicker('{{.Section}}', {{.ID}}, '{{.NodeType}}')"
@@ -241,7 +250,7 @@
         <button type="button" onclick="openHttpDocsModal()" class="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-cyan-300 border border-slate-700/60 rounded text-xs cursor-pointer" title="Open HTTP Client Guide &amp; Syntax">📖</button>
         {{else if eq .NodeType "database"}}
         <button type="button" onclick="openDbDocsModal('{{.Attributes.driver}}')" class="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-cyan-300 border border-slate-700/60 rounded text-xs cursor-pointer" title="Open Database Guide">📖</button>
-        {{else if or (eq .NodeType "assert") (eq .NodeType "file_read") (eq .NodeType "file_save") (eq .NodeType "excel_read") (eq .NodeType "excel_write") (eq .NodeType "json_path") (eq .NodeType "yaml_path") (eq .NodeType "xml_xpath") (eq .NodeType "xml_path") (eq .NodeType "kv") (eq .NodeType "kv_bulk") (eq .NodeType "script") (eq .NodeType "sql") (eq .NodeType "sql_bulk") (eq .NodeType "template") (eq .NodeType "template_html") (eq .NodeType "html_template") (eq .NodeType "variable") (eq .NodeType "variables") (eq .NodeType "group") (eq .NodeType "preflight") (eq .NodeType "foreach") (eq .NodeType "loop") (eq .NodeType "while") (eq .NodeType "parallel") (eq .NodeType "if")}}
+        {{else if or (eq .NodeType "assert") (eq .NodeType "file_read") (eq .NodeType "file_save") (eq .NodeType "excel_read") (eq .NodeType "excel_write") (eq .NodeType "json_path") (eq .NodeType "yaml_path") (eq .NodeType "xml_xpath") (eq .NodeType "xml_path") (eq .NodeType "kv") (eq .NodeType "kv_bulk") (eq .NodeType "script") (eq .NodeType "sql") (eq .NodeType "sql_bulk") (eq .NodeType "template") (eq .NodeType "template_html") (eq .NodeType "html_template") (eq .NodeType "variable") (eq .NodeType "variables") (eq .NodeType "group") (eq .NodeType "preflight") (eq .NodeType "foreach") (eq .NodeType "loop") (eq .NodeType "while") (eq .NodeType "parallel") (eq .NodeType "if") (eq .NodeType "lock") (eq .NodeType "hdfs") (eq .NodeType "hadoop_job") (eq .NodeType "livy") (eq .NodeType "yarn_job")}}
         <button type="button" onclick="openDocModal('{{.NodeType}}')" class="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-cyan-300 border border-slate-700/60 rounded text-xs cursor-pointer" title="Open {{.NodeType}} Documentation Guide">📖</button>
         {{end}}
         <button onclick="moveNode({{.ID}}, 'up')" class="p-1 hover:bg-slate-800 text-slate-400 hover:text-white rounded text-xs" title="Move Up">▲</button>

@@ -1010,6 +1010,15 @@ const IndexHTML = `
                         <option value="mysql">MySQL / MariaDB (mysql)</option>
                         <option value="sqlite">SQLite (sqlite / sqlite3)</option>
                         <option value="oracle">Oracle Database (oracle / godror)</option>
+                        <option value="hdfs">Hadoop HDFS RPC (hdfs)</option>
+                        <option value="webhdfs">Hadoop WebHDFS / Knox (webhdfs)</option>
+                        <option value="swebhdfs">Hadoop Secure WebHDFS (swebhdfs)</option>
+                        <option value="httpfs">Hadoop HttpFS (httpfs)</option>
+                        <option value="hive">Apache Hive / HiveServer2 (hive)</option>
+                        <option value="hive2">Apache HiveServer2 Alias (hive2)</option>
+                        <option value="impala">Apache Impala (impala)</option>
+                        <option value="sparksql">Spark SQL Thrift Server (sparksql)</option>
+                        <option value="trino">Trino SQL Engine (trino)</option>
                     </select>
                 </div>
                 <div class="space-y-1">
@@ -1710,6 +1719,26 @@ const IndexHTML = `
                 btn.innerHTML = '<span>🔀 If / Then / Else Guide</span>';
                 btn.title = 'Open conditional branching, expression evaluation, and then/else guide';
                 btn.onclick = () => openDocModal('if');
+                btn.classList.remove('hidden');
+            } else if (nodeType === 'lock') {
+                btn.innerHTML = '<span>🔒 Distributed Lock Guide</span>';
+                btn.title = 'Open distributed mutual-exclusion lock container guide';
+                btn.onclick = () => openDocModal('lock');
+                btn.classList.remove('hidden');
+            } else if (nodeType === 'hdfs') {
+                btn.innerHTML = '<span>🐘 HDFS / Hadoop Guide</span>';
+                btn.title = 'Open HDFS, WebHDFS, Hive, Trino, and Hadoop ecosystem guide';
+                btn.onclick = () => openDocModal('hdfs');
+                btn.classList.remove('hidden');
+            } else if (nodeType === 'hadoop_job' || nodeType === 'livy') {
+                btn.innerHTML = '<span>🚀 Hadoop / Livy Job Guide</span>';
+                btn.title = 'Open Apache Livy Spark batch and Hadoop job submission guide';
+                btn.onclick = () => openDocModal('hadoop_job');
+                btn.classList.remove('hidden');
+            } else if (nodeType === 'yarn_job') {
+                btn.innerHTML = '<span>🧶 YARN Job Guide</span>';
+                btn.title = 'Open YARN ResourceManager REST API job submission guide';
+                btn.onclick = () => openDocModal('yarn_job');
                 btn.classList.remove('hidden');
             } else {
                 btn.classList.add('hidden');
@@ -3435,7 +3464,16 @@ const IndexHTML = `
             azuresql: 'sqlserver://server.database.windows.net?database=dbname&fedauth=ActiveDirectoryIntegrated&encrypt=true',
             mysql: 'username@tcp(localhost:3306)/dbname?parseTime=true',
             sqlite: './flow_builder.db',
-            oracle: 'oracle://username@localhost:1521/service_name'
+            oracle: 'oracle://username@localhost:1521/service_name',
+            hdfs: 'hdfs://nn1.corp:8020,nn2.corp:8020/warehouse?user=etl',
+            webhdfs: 'https://knox.corp:8443/gateway/default/webhdfs/v1/warehouse?auth=spnego&spn=HTTP/knox.corp',
+            swebhdfs: 'https://namenode.corp:9871/webhdfs/v1?user=etl',
+            httpfs: 'http://httpfs.corp:14000/webhdfs/v1?user=etl',
+            hive: 'hive://etl_user@hiveserver.corp:10000/analytics?auth=LDAP&tls=true',
+            hive2: 'hive://etl_user@hiveserver.corp:10000/analytics?auth=LDAP&tls=true',
+            impala: 'hive://etl_user@impala.corp:21050/analytics?auth=NOSASL',
+            sparksql: 'hive://etl_user@spark-thrift.corp:10000/analytics',
+            trino: 'http://etl_user@trino.corp:8080?catalog=hive&schema=analytics'
         };
 
         function updateDriverPlaceholder(driver) {
@@ -5122,6 +5160,41 @@ const IndexHTML = `
                 icon: '🔀',
                 desc: 'Conditional routing, dynamic predicates, then/else branch execution, and inline step condition gates',
                 endpoint: '/api/docs/if'
+            },
+            'lock': {
+                title: 'Distributed Lock Container Guide (<lock>)',
+                filename: 'docs/lock.md',
+                icon: '🔒',
+                desc: 'Distributed mutual-exclusion locks across Redis, etcd, Postgres, MSSQL, MySQL, SQLite, and Oracle with TTL and timeouts',
+                endpoint: '/api/docs/lock'
+            },
+            'hdfs': {
+                title: 'Hadoop & HDFS Ecosystem Guide (<hdfs>)',
+                filename: 'docs/hadoop.md',
+                icon: '🐘',
+                desc: 'Pure-Go HDFS RPC, WebHDFS/Knox, Hive/Impala/SparkSQL, Trino, and HDFS-staged bulk loading',
+                endpoint: '/api/docs/hdfs'
+            },
+            'hadoop_job': {
+                title: 'Hadoop & Apache Livy Job Guide (<hadoop_job> / <livy>)',
+                filename: 'docs/hadoop_job.md',
+                icon: '🚀',
+                desc: 'Submitting, polling, and canceling Apache Livy Spark batches and YARN jobs with SPNEGO/Kerberos auth',
+                endpoint: '/api/docs/hadoop-job'
+            },
+            'livy': {
+                title: 'Apache Livy Spark Batch Guide (<livy>)',
+                filename: 'docs/hadoop_job.md',
+                icon: '🚀',
+                desc: 'Submitting Scala/Java JAR and PySpark batch jobs to Apache Livy with structured attributes or inline JSON',
+                endpoint: '/api/docs/livy'
+            },
+            'yarn_job': {
+                title: 'YARN ResourceManager Job Guide (<yarn_job>)',
+                filename: 'docs/yarn_job.md',
+                icon: '🧶',
+                desc: 'Direct YARN ResourceManager REST API application submission, polling, diagnostics, and automatic kill on cancel',
+                endpoint: '/api/docs/yarn-job'
             }
         };
 

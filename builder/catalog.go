@@ -31,6 +31,57 @@ type ComponentCatalog struct {
 	Categories []string
 }
 
+func retryPolicyFields() []ComponentField {
+	return []ComponentField{
+		{Name: "retries", Label: "Retries", Type: "int", Mandatory: false, Default: "0", Description: "Number of retry attempts on transient failures (flow v1.4.8)"},
+		{Name: "retry_delay", Label: "Retry Delay", Type: "text", Mandatory: false, Default: "500ms", Description: "Initial backoff delay between retries (e.g. 500ms, 2s, 10s)"},
+		{Name: "retry_backoff", Label: "Retry Backoff", Type: "select", Mandatory: false, Default: "exponential", Options: []string{"exponential", "linear", "fixed"}, Description: "Backoff strategy: exponential (default), linear, or fixed"},
+		{Name: "retry_max_delay", Label: "Retry Max Delay", Type: "text", Mandatory: false, Description: "Maximum cap on backoff delay (e.g. 30s, 2m)"},
+		{Name: "retry_on", Label: "Retry On Error Classes", Type: "text", Mandatory: false, Description: "Comma-separated ErrorClass values to retry (e.g. database,http,filesystem)"},
+	}
+}
+
+func hadoopJobFields(defaultEngine string, includeEngine bool) []ComponentField {
+	fields := []ComponentField{
+		{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and orchestration"},
+	}
+	if includeEngine {
+		fields = append(fields, ComponentField{Name: "engine", Label: "Execution Engine", Type: "select", Mandatory: false, Default: defaultEngine, Options: []string{"livy", "yarn"}, Description: "Target REST API engine: livy (Spark batches) or yarn (ResourceManager)"})
+	}
+	fields = append(fields,
+		ComponentField{Name: "url", Label: "Cluster Endpoint URL", Type: "text", Mandatory: true, Description: "Base Livy URL (e.g. https://livy.corp:8998) or YARN RM URL (http://rm.corp:8088)"},
+		ComponentField{Name: "job_name", Label: "Job / Application Name", Type: "text", Mandatory: false, Description: "Display name for the batch or YARN application"},
+		ComponentField{Name: "queue", Label: "YARN Queue", Type: "text", Mandatory: false, Description: "YARN scheduler queue name (e.g. etl_batch, production)"},
+	)
+	if defaultEngine != "yarn" {
+		fields = append(fields,
+			ComponentField{Name: "file", Label: "Application File (.jar / .py)", Type: "text", Mandatory: false, Description: "(Livy) Path to Spark JAR or PySpark script (e.g. hdfs:///apps/spark/etl.jar)"},
+			ComponentField{Name: "class_name", Label: "Main Class Name", Type: "text", Mandatory: false, Description: "(Livy) Main class for Scala/Java JAR jobs (e.g. com.acme.DailyETL)"},
+			ComponentField{Name: "args", Label: "Job Arguments", Type: "text", Mandatory: false, Description: `(Livy) JSON array (["2026-12-03","prod"]) or comma-separated arguments`},
+			ComponentField{Name: "conf", Label: "Spark Conf JSON", Type: "text", Mandatory: false, Description: `(Livy) JSON object of Spark properties (e.g. {"spark.executor.memory":"4g"})`},
+		)
+	}
+	fields = append(fields,
+		ComponentField{Name: "auth", Label: "Authentication", Type: "select", Mandatory: false, Default: "none", Options: []string{"none", "basic", "spnego", "kerberos"}, Description: "Authentication mode: none, basic, or spnego/kerberos"},
+		ComponentField{Name: "user", Label: "Username", Type: "text", Mandatory: false, Description: "Username for basic auth or Kerberos password login"},
+		ComponentField{Name: "password", Label: "Password", Type: "text", Mandatory: false, Description: "Password for basic auth (supports {{Variables}})"},
+		ComponentField{Name: "spn", Label: "Kerberos SPN", Type: "text", Mandatory: false, Description: "SPNEGO Service Principal Name (e.g. HTTP/livy.corp.local)"},
+		ComponentField{Name: "keytab", Label: "Kerberos Keytab", Type: "text", Mandatory: false, Description: "Path to Kerberos keytab file (falls back to KRB5_KTNAME)"},
+		ComponentField{Name: "ccache", Label: "Kerberos CCache", Type: "text", Mandatory: false, Description: "Path to Kerberos credential cache (falls back to KRB5CCNAME)"},
+		ComponentField{Name: "principal", Label: "Kerberos Principal", Type: "text", Mandatory: false, Description: "Kerberos principal name (e.g. etl_svc)"},
+		ComponentField{Name: "realm", Label: "Kerberos Realm", Type: "text", Mandatory: false, Description: "Kerberos realm (e.g. CORP.LOCAL)"},
+		ComponentField{Name: "krb5_conf", Label: "krb5.conf Path", Type: "text", Mandatory: false, Description: "Path to krb5.conf (defaults to /etc/krb5.conf)"},
+		ComponentField{Name: "tls_insecure_skip_verify", Label: "Skip TLS Verify", Type: "select", Mandatory: false, Default: "false", Options: []string{"false", "true"}, Description: "Skip TLS certificate verification for self-signed endpoints"},
+		ComponentField{Name: "wait", Label: "Wait for Completion", Type: "select", Mandatory: false, Default: "true", Options: []string{"true", "false"}, Description: "Poll until terminal state (true) or return after submission (false)"},
+		ComponentField{Name: "poll_interval", Label: "Poll Interval", Type: "text", Mandatory: false, Default: "3s", Description: "Polling frequency while waiting (e.g. 3s, 5s, 10s)"},
+		ComponentField{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Default: "30m", Description: "Overall deadline before automatically canceling/killing remote job"},
+		ComponentField{Name: "job_id_var", Label: "Job ID Variable", Type: "text", Mandatory: false, Description: "Variable receiving the Livy batch ID or YARN application-id"},
+		ComponentField{Name: "output_var", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable receiving the final status JSON response"},
+		ComponentField{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of this Hadoop job step"},
+	)
+	return append(fields, retryPolicyFields()...)
+}
+
 func htmlTemplateFields() []ComponentField {
 	return []ComponentField{
 		{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID"},
@@ -83,14 +134,14 @@ func GetCatalog() *ComponentCatalog {
 			Tag:         "database",
 			Name:        "Database Connection",
 			Category:    "Pipeline Setup",
-			Description: "Defines a named database connection pool (MSSQL, PostgreSQL, MySQL, SQLite, Oracle, KV).",
+			Description: "Defines a named database or storage connection pool (SQL, KV, HDFS/WebHDFS, Hive/Impala/SparkSQL, Trino).",
 			Section:     "databases",
 			HasContent:  false,
 			Fields: []ComponentField{
 				{Name: "name", Label: "Connection Name", Type: "text", Mandatory: true, Description: "Unique connection name referenced by db attribute"},
-				{Name: "driver", Label: "Driver", Type: "select", Mandatory: true, Default: "sqlite", Options: []string{"sqlite", "sqlserver", "azuresql", "postgres", "mysql", "oracle", "bbolt", "badger", "redis", "etcd"}},
+				{Name: "driver", Label: "Driver", Type: "select", Mandatory: true, Default: "sqlite", Options: []string{"sqlite", "sqlserver", "azuresql", "postgres", "mysql", "oracle", "bbolt", "badger", "redis", "etcd", "hdfs", "webhdfs", "swebhdfs", "httpfs", "hive", "hive2", "impala", "sparksql", "trino"}},
 				{Name: "connection_string", Label: "Connection String / DSN", Type: "text", Mandatory: true, Description: "Driver-specific connection string or path. Supports {{Variables}}"},
-				{Name: "workload", Label: "Workload Profile", Type: "select", Mandatory: false, Default: "", Options: []string{"", "oltp", "bulk", "analytics", "batch"}, Description: "Workload tuning profile for connection pool defaults (oltp, bulk, analytics, batch)"},
+				{Name: "workload", Label: "Workload Profile", Type: "select", Mandatory: false, Default: "", Options: []string{"", "oltp", "bulk", "analytics", "batch", "hadoop", "warehouse"}, Description: "Workload tuning profile for connection pool defaults (oltp, bulk, analytics, batch, hadoop, warehouse)"},
 				{Name: "max_open_conns", Label: "Max Open Conns", Type: "int", Mandatory: false, Default: "25"},
 				{Name: "max_idle_conns", Label: "Max Idle Conns", Type: "int", Mandatory: false, Default: "10"},
 				{Name: "conn_max_lifetime_seconds", Label: "Max Lifetime (sec or duration)", Type: "text", Mandatory: false, Default: "300", Description: "Maximum duration a connection is recycled (e.g. 300 or 5m)"},
@@ -244,6 +295,24 @@ SELECT id, name FROM raw_items WHERE status = 'pending';
 			},
 			DefaultXML: `<parallel id="ParallelDownloads" max_threads="4"></parallel>`,
 		},
+		{
+			Type:        "lock",
+			Tag:         "lock",
+			Name:        "Distributed Lock",
+			Category:    "Control Flow",
+			Description: "Mutual-exclusion container that acquires a distributed lock (Redis, etcd, Postgres, MSSQL, MySQL, SQLite/Oracle) before executing child steps.",
+			Section:     "flow",
+			HasContent:  false,
+			Fields: []ComponentField{
+				{Name: "id", Label: "Lock Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for this lock block"},
+				{Name: "db", Label: "Lock Store / Database", Type: "text", Mandatory: true, Description: "Connection name in <databases> backing the lock (Redis, etcd, Postgres, MSSQL, MySQL, SQLite, Oracle)"},
+				{Name: "key", Label: "Lock Key", Type: "text", Mandatory: true, Description: "Logical resource lock key (supports {{Variables}}, e.g. etl:orders:{{RunDate}})"},
+				{Name: "timeout", Label: "Acquire Timeout", Type: "text", Mandatory: false, Default: "30s", Description: "Maximum time to wait to acquire the lock before failing (e.g. 30s, 2m)"},
+				{Name: "ttl", Label: "Lock Lease TTL", Type: "text", Mandatory: false, Default: "5m", Description: "Lease time-to-live for distributed lock expiration (e.g. 1m, 5m)"},
+				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of this lock scope"},
+			},
+			DefaultXML: `<lock id="ExclusiveLoadLock" db="lock_db" key="etl:daily_load" timeout="30s" ttl="5m"></lock>`,
+		},
 
 		// 3. Database & SQL Operations
 		{
@@ -262,8 +331,11 @@ SELECT id, name FROM raw_items WHERE status = 'pending';
 				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Statement execution timeout duration (e.g. 30s, 45m)"},
 				{Name: "into", Label: "Into Variable (Alias)", Type: "text", Mandatory: false, Description: "Legacy alias for output_var"},
 				{Name: "on_error", Label: "On Error", Type: "select", Mandatory: false, Default: "stop", Options: []string{"stop", "continue", "retry"}, Description: "Failure handling strategy"},
-				{Name: "retry_count", Label: "Retry Count", Type: "int", Mandatory: false, Default: "0", Description: "Number of retries on transient connection or statement failure"},
-				{Name: "retry_interval", Label: "Retry Interval", Type: "text", Mandatory: false, Default: "1s", Description: "Wait interval between retries (e.g. 1s, 500ms)"},
+				{Name: "retries", Label: "Retries", Type: "int", Mandatory: false, Default: "0", Description: "Number of retry attempts on transient failures"},
+				{Name: "retry_delay", Label: "Retry Delay", Type: "text", Mandatory: false, Default: "500ms", Description: "Initial backoff delay between retries (e.g. 500ms, 2s)"},
+				{Name: "retry_backoff", Label: "Retry Backoff", Type: "select", Mandatory: false, Default: "exponential", Options: []string{"exponential", "linear", "fixed"}, Description: "Backoff strategy: exponential, linear, or fixed"},
+				{Name: "retry_max_delay", Label: "Retry Max Delay", Type: "text", Mandatory: false, Description: "Maximum backoff cap (e.g. 30s)"},
+				{Name: "retry_on", Label: "Retry On Error Classes", Type: "text", Mandatory: false, Description: "Comma-separated ErrorClass values to retry"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of this SQL step"},
 			},
 			DefaultXML: `<sql id="LoadSummary" db="local_sqlite">
@@ -275,7 +347,7 @@ SELECT count(*) FROM raw_records;
 			Tag:         "sql_bulk",
 			Name:        "SQL Bulk Insert / Copy",
 			Category:    "Database & SQL",
-			Description: "High-performance bulk stream copy of rows from a source SQL query directly into a destination table.",
+			Description: "High-performance bulk stream copy of rows from a source SQL query directly into a destination table (including HDFS-staged Hive/Impala loads).",
 			Section:     "flow",
 			HasContent:  true,
 			ContentHelp: "Source extraction SQL query that pipes rows directly into the destination table.",
@@ -285,6 +357,9 @@ SELECT count(*) FROM raw_records;
 				{Name: "target_table", Label: "Target Table", Type: "text", Mandatory: true, Description: "Destination table name receiving bulk inserts"},
 				{Name: "target_db", Label: "Target Database", Type: "text", Mandatory: false, Description: "Destination database connection handle (defaults to source db)"},
 				{Name: "batch_size", Label: "Batch Size", Type: "int", Mandatory: false, Default: "10000", Description: "Number of rows committed per network chunk"},
+				{Name: "stage_store", Label: "HDFS Stage Store", Type: "text", Mandatory: false, Description: "Registered hdfs/webhdfs connection for HDFS-staged Hive/Impala LOAD DATA INPATH"},
+				{Name: "stage_prefix", Label: "HDFS Stage Prefix", Type: "text", Mandatory: false, Default: "/tmp/flow_stage", Description: "HDFS directory prefix for temporary staged files"},
+				{Name: "stage_format", Label: "HDFS Stage Format", Type: "select", Mandatory: false, Default: "tsv", Options: []string{"tsv", "csv"}, Description: "Delimited file format for HDFS staging (tsv or csv)"},
 				{Name: "tablock", Label: "Table Lock (MSSQL)", Type: "bool", Mandatory: false, Default: "true", Options: []string{"true", "false"}, Description: "(SQL Server) Acquires table-level lock for minimal transaction logging"},
 				{Name: "check_constraints", Label: "Check Constraints", Type: "bool", Mandatory: false, Default: "false", Options: []string{"true", "false"}, Description: "(SQL Server) Validates foreign keys/check constraints during bulk load"},
 				{Name: "fire_triggers", Label: "Fire Triggers", Type: "bool", Mandatory: false, Default: "false", Options: []string{"true", "false"}, Description: "(SQL Server) Fires insert triggers on target table during bulk load"},
@@ -292,7 +367,11 @@ SELECT count(*) FROM raw_records;
 				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Bulk copy operation timeout duration (e.g. 10m, 1h)"},
 				{Name: "output_var", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Stores total number of rows streamed to destination"},
 				{Name: "on_error", Label: "On Error", Type: "select", Mandatory: false, Default: "stop", Options: []string{"stop", "continue", "retry"}, Description: "Failure handling strategy"},
-				{Name: "retry_count", Label: "Retry Count", Type: "int", Mandatory: false, Default: "0", Description: "Number of retries on transient connection failure"},
+				{Name: "retries", Label: "Retries", Type: "int", Mandatory: false, Default: "0", Description: "Number of retry attempts on transient failures"},
+				{Name: "retry_delay", Label: "Retry Delay", Type: "text", Mandatory: false, Default: "500ms", Description: "Initial backoff delay between retries"},
+				{Name: "retry_backoff", Label: "Retry Backoff", Type: "select", Mandatory: false, Default: "exponential", Options: []string{"exponential", "linear", "fixed"}, Description: "Backoff strategy: exponential, linear, or fixed"},
+				{Name: "retry_max_delay", Label: "Retry Max Delay", Type: "text", Mandatory: false, Description: "Maximum backoff cap"},
+				{Name: "retry_on", Label: "Retry On Error Classes", Type: "text", Mandatory: false, Description: "Comma-separated ErrorClass values to retry"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of bulk stream copy"},
 			},
 			DefaultXML: `<sql_bulk id="BulkInsertRecords" db="source_db" target_db="dest_db" target_table="customers" batch_size="10000" tablock="true">
@@ -600,6 +679,77 @@ SELECT date, product, revenue FROM sales_data;
 			},
 			DefaultXML: `<http_client id="FetchRemoteData" url="https://api.example.com/data" method="GET" into="ApiResponse" />`,
 		},
+
+		// 10. Hadoop & Big Data Ecosystem
+		{
+			Type:        "hdfs",
+			Tag:         "hdfs",
+			Name:        "HDFS / WebHDFS Operation",
+			Category:    "Hadoop & Big Data",
+			Description: "Performs pure-Go HDFS / WebHDFS / Apache Knox filesystem operations (list, stat, mkdir, get, put, move, delete) with Kerberos/SPNEGO support.",
+			Section:     "flow",
+			HasContent:  false,
+			Fields: append([]ComponentField{
+				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and orchestration"},
+				{Name: "db", Label: "HDFS Store Connection", Type: "text", Mandatory: true, Description: "Connection name in <databases> with driver hdfs, webhdfs, swebhdfs, or httpfs"},
+				{Name: "op", Label: "Operation", Type: "select", Mandatory: true, Default: "list", Options: []string{"list", "stat", "mkdir", "get", "put", "move", "delete"}, Description: "Filesystem operation: list, stat, mkdir, get (download), put (upload), move, delete"},
+				{Name: "remote_path", Label: "Remote HDFS Path", Type: "text", Mandatory: true, Description: "Target HDFS path (supports {{Variables}}, e.g. /staging/{{RunDate}}/orders.csv)"},
+				{Name: "local_path", Label: "Local File Path", Type: "text", Mandatory: false, Description: "Local file path for get/put operations (confined to workDir when enabled)"},
+				{Name: "dest_path", Label: "Destination HDFS Path", Type: "text", Mandatory: false, Description: "Destination HDFS path for move/rename operations"},
+				{Name: "overwrite", Label: "Overwrite Existing", Type: "select", Mandatory: false, Default: "false", Options: []string{"false", "true"}, Description: "Overwrite destination file on put/get/move"},
+				{Name: "recursive", Label: "Recursive", Type: "select", Mandatory: false, Default: "false", Options: []string{"false", "true"}, Description: "Apply delete or mkdir recursively"},
+				{Name: "output_var", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable receiving JSON listing, stat metadata, or bytes transferred"},
+				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Operation timeout duration (e.g. 2m, 10m)"},
+				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of this HDFS step"},
+			}, retryPolicyFields()...),
+			DefaultXML: `<hdfs id="UploadToHDFS" db="hdfs_web" op="put" local_path="exports/orders.csv" remote_path="/staging/orders.csv" overwrite="true" output_var="UPLOADED_BYTES" />`,
+		},
+		{
+			Type:        "hadoop_job",
+			Tag:         "hadoop_job",
+			Name:        "Hadoop Job (Livy / YARN)",
+			Category:    "Hadoop & Big Data",
+			Description: "Submits, polls, and cancels batch workloads on Hadoop clusters via Apache Livy (Spark) or YARN ResourceManager REST API.",
+			Section:     "flow",
+			HasContent:  true,
+			ContentHelp: "Optional raw JSON request body (overrides structured file/class_name/args/conf attributes). Supports {{Variables}}.",
+			Fields:      hadoopJobFields("livy", true),
+			DefaultXML:  `<hadoop_job id="SparkDailyJob" engine="livy" url="http://livy.internal:8998" file="hdfs:///apps/spark/etl.jar" class_name="com.acme.DailyETL" queue="etl_batch" wait="true" poll_interval="5s" timeout="45m" job_id_var="JOB_ID" output_var="JOB_STATUS" />`,
+		},
+		{
+			Type:        "livy",
+			Tag:         "livy",
+			Name:        "Apache Livy Spark Batch",
+			Category:    "Hadoop & Big Data",
+			Description: "Dedicated Apache Livy Spark batch submission node (alias for <hadoop_job engine=\"livy\">) for Scala/Java JAR and PySpark jobs.",
+			Section:     "flow",
+			HasContent:  true,
+			ContentHelp: "Optional raw Livy /batches JSON body (for jars, pyFiles, driverMemory, numExecutors, etc.). Supports {{Variables}}.",
+			Fields:      hadoopJobFields("livy", false),
+			DefaultXML:  `<livy id="PySparkFeatures" url="https://livy.corp.local:8998" file="hdfs:///apps/pyspark/build_features.py" args='["--date","{{RunDate}}"]' queue="etl_batch" wait="true" poll_interval="5s" timeout="1h" job_id_var="LIVY_BATCH_ID" output_var="LIVY_RESULT" />`,
+		},
+		{
+			Type:        "yarn_job",
+			Tag:         "yarn_job",
+			Name:        "YARN Application Job",
+			Category:    "Hadoop & Big Data",
+			Description: "Dedicated YARN ResourceManager REST API submission node (alias for <hadoop_job engine=\"yarn\">) for MapReduce and custom YARN apps.",
+			Section:     "flow",
+			HasContent:  true,
+			ContentHelp: "YARN application submission JSON payload (wrap in <![CDATA[ ... ]]>). application-id, queue, and application-name are auto-populated if omitted.",
+			Fields:      hadoopJobFields("yarn", false),
+			DefaultXML: `<yarn_job id="YarnCompaction" url="http://rm.internal:8088" queue="etl_batch" job_name="nightly_compaction" wait="true" poll_interval="5s" timeout="30m" job_id_var="YARN_APP_ID" output_var="YARN_STATUS">
+<![CDATA[
+{
+  "application-type": "MAPREDUCE",
+  "resource": { "memory": 2048, "vCores": 2 },
+  "am-container-spec": {
+    "commands": { "command": "hadoop jar /opt/jobs/compact.jar /warehouse/raw /warehouse/compacted" }
+  }
+}
+]]>
+</yarn_job>`,
+		},
 	}
 
 	categories := []string{
@@ -607,6 +757,7 @@ SELECT date, product, revenue FROM sales_data;
 		"Control Flow",
 		"Database & SQL",
 		"Key-Value & Cache",
+		"Hadoop & Big Data",
 		"Template & Transform",
 		"File & Storage",
 		"Data Extraction",
