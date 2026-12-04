@@ -45,7 +45,7 @@ The `<hadoop_job>` node submits, monitors, and manages batch workloads on Hadoop
 | `poll_interval` | â€” | No | `3s` | Polling frequency while `wait="true"`. |
 | `timeout` | â€” | No | `30m` | Overall deadline before canceling/killing the remote job. |
 | `job_id_var` | `app_id_var` | No | â€” | Variable receiving the Livy batch ID or YARN `application-id`. |
-| `output_var` | `out_var` | No | â€” | Variable receiving the final status JSON response. |
+| `output_variable` | `output_variable` | No | â€” | Variable receiving the final status JSON response. |
 | `auth` | â€” | No | `none` | Authentication mode: `none`, `basic`, or `kerberos` / `spnego`. |
 | `user` / `password` | `username` / `pass` | No | â€” | Credentials for `basic` auth (or Kerberos password login). |
 | `spn` | â€” | No | â€” | SPNEGO Service Principal Name (e.g., `HTTP/livy.corp.local`). |
@@ -86,7 +86,7 @@ Submits a compiled Spark JAR on HDFS using structured XML attributes, waits for 
                     retries="2"
                     retry_delay="10s"
                     job_id_var="LIVY_BATCH_ID"
-                    output_var="LIVY_RESULT" />
+                    output_variable="LIVY_RESULT" />
     </flow>
 </pipeline>
 ```
@@ -113,7 +113,7 @@ Submits a PySpark script over HTTPS with SPNEGO/Kerberos keytab authentication a
       poll_interval="5s"
       timeout="1h"
       job_id_var="PYSPARK_BATCH_ID"
-      output_var="PYSPARK_RESULT" />
+      output_variable="PYSPARK_RESULT" />
 ```
 
 ---
@@ -132,7 +132,7 @@ When you need full Livy `/batches` fields (such as `jars`, `pyFiles`, `archives`
             poll_interval="5s"
             timeout="1h"
             job_id_var="BATCH_ID"
-            output_var="BATCH_STATE_JSON">
+            output_variable="BATCH_STATE_JSON">
     <![CDATA[
     {
       "file": "hdfs:///apps/pyspark/enrich_sales.py",
@@ -171,7 +171,7 @@ Submits a YARN application directly to the ResourceManager REST API (see [`docs/
             poll_interval="5s"
             timeout="30m"
             job_id_var="YARN_APP_ID"
-            output_var="YARN_STATUS">
+            output_variable="YARN_STATUS">
     <![CDATA[
     {
       "application-type": "MAPREDUCE",
@@ -213,7 +213,7 @@ Submits a YARN application directly to the ResourceManager REST API (see [`docs/
                   stage_store="hdfs_stage"
                   stage_prefix="/tmp/flow_stage"
                   stage_format="tsv"
-                  output_var="INGESTED_ROWS">
+                  output_variable="INGESTED_ROWS">
             SELECT order_id, customer_id, amount, order_date
             FROM public.orders
             WHERE order_date = '{{RUN_DATE}}'
@@ -232,7 +232,7 @@ Submits a YARN application directly to the ResourceManager REST API (see [`docs/
                     job_id_var="SPARK_BATCH_ID" />
 
         <!-- 3. Verify curated row count via Trino -->
-        <sql id="verify_mart" db="trino_dw" output_var="MART_COUNT">
+        <sql id="verify_mart" db="trino_dw" output_variable="MART_COUNT">
             SELECT COUNT(*) FROM marts.customer_daily_summary WHERE summary_date = DATE '{{RUN_DATE}}'
         </sql>
     </flow>

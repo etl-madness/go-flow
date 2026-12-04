@@ -47,27 +47,28 @@ type DiagramBlock struct {
 }
 
 type DiagramNode struct {
-	XMLName     xml.Name
-	ID          string        `xml:"id,attr"`
-	Language    string        `xml:"language,attr"`
-	Lang        string        `xml:"lang,attr"`
-	DB          string        `xml:"db,attr"`
-	TargetDB    string        `xml:"target_db,attr"`
-	TargetTable string        `xml:"target_table,attr"`
-	File        string        `xml:"file,attr"`
-	Var         string        `xml:"var,attr"`
-	Equals      string        `xml:"equals,attr"`
-	Condition   string        `xml:"condition,attr"`
-	Op          string        `xml:"op,attr"`
-	RemotePath  string        `xml:"remote_path,attr"`
-	DestPath    string        `xml:"dest_path,attr"`
-	Engine      string        `xml:"engine,attr"`
-	Queue       string        `xml:"queue,attr"`
-	Key         string        `xml:"key,attr"`
-	JobName     string        `xml:"job_name,attr"`
-	Children    []DiagramNode `xml:",any"`
-	Then        *DiagramBlock `xml:"then"`
-	Else        *DiagramBlock `xml:"else"`
+	XMLName        xml.Name
+	ID             string        `xml:"id,attr"`
+	Language       string        `xml:"language,attr"`
+	Lang           string        `xml:"lang,attr"`
+	DB             string        `xml:"db,attr"`
+	TargetDB       string        `xml:"target_db,attr"`
+	TargetTable    string        `xml:"target_table,attr"`
+	File           string        `xml:"file,attr"`
+	InputVariable  string        `xml:"input_variable,attr"`
+	OutputVariable string        `xml:"output_variable,attr"`
+	Equals         string        `xml:"equals,attr"`
+	Condition      string        `xml:"condition,attr"`
+	Op             string        `xml:"op,attr"`
+	RemotePath     string        `xml:"remote_path,attr"`
+	DestPath       string        `xml:"dest_path,attr"`
+	Engine         string        `xml:"engine,attr"`
+	Queue          string        `xml:"queue,attr"`
+	Key            string        `xml:"key,attr"`
+	JobName        string        `xml:"job_name,attr"`
+	Children       []DiagramNode `xml:",any"`
+	Then           *DiagramBlock `xml:"then"`
+	Else           *DiagramBlock `xml:"else"`
 }
 
 // ============================================================================
@@ -323,8 +324,8 @@ func (g *MermaidGenerator) ProcessNode(node DiagramNode) (string, string) {
 		ifEnd := g.nextID("if_end")
 
 		condLabel := node.Condition
-		if condLabel == "" && node.Var != "" {
-			condLabel = fmt.Sprintf("%s == %s", node.Var, node.Equals)
+		if condLabel == "" && node.InputVariable != "" {
+			condLabel = fmt.Sprintf("%s == %s", node.InputVariable, node.Equals)
 		}
 		if condLabel == "" {
 			condLabel = "Check Condition"
@@ -363,8 +364,8 @@ func (g *MermaidGenerator) ProcessNode(node DiagramNode) (string, string) {
 		loopEnd := g.nextID("loop_end")
 
 		title := fmt.Sprintf("🔄 Loop: %s", node.ID)
-		if node.Var != "" {
-			title += fmt.Sprintf(" (%s)", node.Var)
+		if node.InputVariable != "" {
+			title += fmt.Sprintf(" (%s)", node.InputVariable)
 		}
 
 		g.builder.WriteString(fmt.Sprintf("    %s{\"%s\"}\n", loopStart, title))

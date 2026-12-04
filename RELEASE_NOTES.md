@@ -1,5 +1,26 @@
 # Release Notes
 
+## Release Notes (v1.3.0) - `flow v1.5.0` Schema & Canonical Variable Attributes (`input_variable`, `output_variable`)
+
+### Overview
+
+Version `1.3.0` upgrades `go-flow` (CLI, Visual Builder, `crypto_tool`, and `db_importer`) to **`github.com/etl-madness/flow v1.5.0`** and aligns the bundled schema, Visual Builder, diagram/XSLT generators, examples, and documentation with the breaking **v1.5.0** `input_variable` / `output_variable` XML contract:
+
+1. **Bundled XSD & Runtime Upgrade (`go.mod`, `xsd/pipeline.xsd`)**:
+   - Upgraded `github.com/etl-madness/flow` to `v1.5.0` and synced `xsd/pipeline.xsd` with the canonical v1.5.0 schema.
+   - Replaced legacy variable attributes (`var`, `variable`, `if_var` → `input_variable`; `output_var`, `out_var`, `fail_var`, and output-only `var` on `<template>`, `<html_template>`, `<file_read>`, `<excel_read>`, `<http_client>` → `output_variable`), while preserving specialized HTTP and Hadoop attributes (`status_code_var`, `status_code_variable`, `status_var`, `status_variable`, `job_id_var`, `app_id_var`).
+
+2. **Visual Builder Catalog, Importer & XML Generator (`builder/catalog.go`, `builder/xml_importer.go`, `builder/xml_generator.go`, `builder/html_content.go`, `builder/tmpl/`)**:
+   - Updated all 25 Visual Builder catalog components (`Fields` and `DefaultXML`) to emit XSD-valid `flow v1.5.0` attributes (`input_variable`, `output_variable`, `status_code_var`, `path`/`xpath`, `uri`).
+   - Added automatic legacy variable attribute normalization in `ImportPipelineFromBytes` / `ImportPipelineFromXML` so importing older pipeline drafts upgrades legacy variable attributes into canonical `input_variable` / `output_variable` attributes upon export.
+   - Updated Visual Builder modal attribute presets, node card badges, and interactive documentation snippet parsers in `builder/html_content.go` and `builder/tmpl/index.html`.
+
+3. **Mermaid Diagrams, XSLT Autodoc, Examples & Documentation (`mermaid.go`, `autodoc/*.xslt`, `examples/`, `docs/`, `packaging/man/man5/flow-pipeline.5`)**:
+   - Updated `DiagramNode` in `mermaid.go` and XSLT templates in `autodoc/autodoc_html.xslt` and `autodoc/autodoc_md.xslt` to inspect `input_variable` on `<if>`, `<foreach>`, `<loop>`, and `<while>`.
+   - Migrated all 30 example and repository XML files (`examples/*.xml`, `db_importer/*.xml`), component guides (`docs/*.md`, `builder/tmpl/docs_*.md`, `docs/docs_bundle.js`), and `flow-pipeline(5)` manual page to the v1.5.0 attribute specification.
+
+---
+
 ## Release Notes (v1.2.6) - Database Server Telemetry & Cross-DB `sql_bulk` Tracking
 
 ### Overview

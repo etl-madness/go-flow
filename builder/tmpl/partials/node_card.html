@@ -21,6 +21,8 @@
                 <div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate max-w-lg">
                     {{if .Attributes.condition}}
                         <span class="text-slate-400 font-semibold">condition:</span> <span class="text-amber-300">{{.Attributes.condition}}</span>
+                    {{else if .Attributes.input_variable}}
+                        <span class="text-slate-400 font-semibold">input_variable:</span> <span class="text-cyan-300">{{.Attributes.input_variable}}</span> <span class="text-slate-400">==</span> <span class="text-amber-300">{{.Attributes.equals}}</span>
                     {{else if .Attributes.var}}
                         <span class="text-slate-400 font-semibold">var:</span> <span class="text-cyan-300">{{.Attributes.var}}</span> <span class="text-slate-400">==</span> <span class="text-amber-300">{{.Attributes.equals}}</span>
                     {{else}}

@@ -234,7 +234,7 @@ func TestCatalogUpdatedFlowFeatures(t *testing.T) {
 		t.Errorf("foreach missing required fields: db=%v stream=%v buffer=%v mode=%v", feHasDB, feHasStream, feHasBuffer, feHasMode)
 	}
 
-	// 4. sql timeout and output_var
+	// 4. sql timeout and output_variable
 	sqlMeta := cat.GetComponentByType("sql")
 	if sqlMeta == nil {
 		t.Fatal("missing sql component in catalog")
@@ -244,12 +244,12 @@ func TestCatalogUpdatedFlowFeatures(t *testing.T) {
 		if f.Name == "timeout" {
 			sqlHasTimeout = true
 		}
-		if f.Name == "output_var" {
+		if f.Name == "output_variable" {
 			sqlHasOutputVar = true
 		}
 	}
 	if !sqlHasTimeout || !sqlHasOutputVar {
-		t.Errorf("expected sql to have timeout and output_var, got timeout=%v output_var=%v", sqlHasTimeout, sqlHasOutputVar)
+		t.Errorf("expected sql to have timeout and output_variable, got timeout=%v output_variable=%v", sqlHasTimeout, sqlHasOutputVar)
 	}
 
 	// 5. sql_bulk target_table, target_db, tablock, timeout
@@ -312,12 +312,12 @@ func TestCatalogUpdatedFlowFeatures(t *testing.T) {
 		if f.Name == "header" {
 			erHasHeader = true
 		}
-		if f.Name == "output_var" {
+		if f.Name == "output_variable" {
 			erHasOutVar = true
 		}
 	}
 	if !erHasFile || !erHasHeader || !erHasOutVar {
-		t.Errorf("excel_read missing file/header/output_var: file=%v header=%v output_var=%v", erHasFile, erHasHeader, erHasOutVar)
+		t.Errorf("excel_read missing file/header/output_variable: file=%v header=%v output_variable=%v", erHasFile, erHasHeader, erHasOutVar)
 	}
 
 	// 8. html_template alias
@@ -348,9 +348,9 @@ func TestGenerateXMLWithNewFeatures(t *testing.T) {
 				"target_db":    "dw_mssql",
 				"target_table": "raw_txs",
 				"batch_size":   "25000",
-				"tablock":      "true",
-				"timeout":      "30m",
-				"output_var":   "COPIED_COUNT",
+				"tablock":         "true",
+				"timeout":         "30m",
+				"output_variable": "COPIED_COUNT",
 			},
 			ContentText: "SELECT * FROM transactions WHERE created_at >= '2026-01-01';",
 		},
@@ -406,7 +406,7 @@ func TestCatalogScriptComponent(t *testing.T) {
 		t.Errorf("expected script to have HasContent: true")
 	}
 
-	var hasID, hasLang, hasOutVar, hasTimeout, hasVar, hasDesc bool
+	var hasID, hasLang, hasOutVar, hasRetries, hasVar, hasDesc bool
 	var langOptions []string
 	for _, f := range scMeta.Fields {
 		switch f.Name {
@@ -421,20 +421,20 @@ func TestCatalogScriptComponent(t *testing.T) {
 				t.Errorf("expected script language to be mandatory")
 			}
 			langOptions = f.Options
-		case "output_var":
+		case "output_variable":
 			hasOutVar = true
-		case "timeout":
-			hasTimeout = true
-		case "var":
+		case "retries":
+			hasRetries = true
+		case "input_variable":
 			hasVar = true
 		case "description":
 			hasDesc = true
 		}
 	}
 
-	if !hasID || !hasLang || !hasOutVar || !hasTimeout || !hasVar || !hasDesc {
-		t.Errorf("script component missing expected fields: id=%v lang=%v outVar=%v timeout=%v var=%v desc=%v",
-			hasID, hasLang, hasOutVar, hasTimeout, hasVar, hasDesc)
+	if !hasID || !hasLang || !hasOutVar || !hasRetries || !hasVar || !hasDesc {
+		t.Errorf("script component missing expected fields: id=%v lang=%v outVar=%v retries=%v inVar=%v desc=%v",
+			hasID, hasLang, hasOutVar, hasRetries, hasVar, hasDesc)
 	}
 
 	if len(langOptions) == 0 {
@@ -447,11 +447,11 @@ func TestScriptNodeXMLSerialization(t *testing.T) {
 		{
 			NodeType: "script",
 			Attributes: map[string]string{
-				"id":         "RunPowerShellTask",
-				"language":   "powershell",
-				"output_var": "ScriptOutput",
-				"timeout":    "45s",
-				"on_error":   "continue",
+				"id":              "RunPowerShellTask",
+				"language":        "powershell",
+				"output_variable": "ScriptOutput",
+				"retries":         "2",
+				"retry_delay":     "1s",
 			},
 			ContentText: `Write-Host "Running custom step"`,
 		},
@@ -468,14 +468,14 @@ func TestScriptNodeXMLSerialization(t *testing.T) {
 	if !strings.Contains(xml, `language="powershell"`) {
 		t.Errorf("expected language in script tag: %s", xml)
 	}
-	if !strings.Contains(xml, `output_var="ScriptOutput"`) {
-		t.Errorf("expected output_var in script tag: %s", xml)
+	if !strings.Contains(xml, `output_variable="ScriptOutput"`) {
+		t.Errorf("expected output_variable in script tag: %s", xml)
 	}
-	if !strings.Contains(xml, `timeout="45s"`) {
-		t.Errorf("expected timeout in script tag: %s", xml)
+	if !strings.Contains(xml, `retries="2"`) {
+		t.Errorf("expected retries in script tag: %s", xml)
 	}
-	if !strings.Contains(xml, `on_error="continue"`) {
-		t.Errorf("expected on_error in script tag: %s", xml)
+	if !strings.Contains(xml, `retry_delay="1s"`) {
+		t.Errorf("expected retry_delay in script tag: %s", xml)
 	}
 	if !strings.Contains(xml, `Write-Host "Running custom step"`) {
 		t.Errorf("expected script body content in xml: %s", xml)
@@ -1304,7 +1304,7 @@ func TestRecursiveXMLGeneration(t *testing.T) {
 	}
 	foreachNode := PipelineNode{
 		NodeType:    "foreach",
-		Attributes:  map[string]string{"var": "row", "stream": "true"},
+		Attributes:  map[string]string{"input_variable": "row", "stream": "true"},
 		ContentText: "SELECT id FROM source_stream;",
 		Children:    []PipelineNode{foreachSql},
 	}
@@ -1334,7 +1334,7 @@ func TestRecursiveXMLGeneration(t *testing.T) {
 		`<sql id="loop_step">`,
 		`</while>`,
 		`<foreach`,
-		`var="row"`,
+		`input_variable="row"`,
 		`stream="true"`,
 		`SELECT id FROM source_stream;`,
 		`<sql id="fe_step">`,
@@ -3556,10 +3556,10 @@ func TestHttpClientDocAPI(t *testing.T) {
 	// Verify key topics are documented
 	requiredKeywords := []string{
 		"http_client",
-		"url",
+		"uri",
 		"method",
 		"headers",
-		"into",
+		"output_variable",
 		"tls_insecure_skip_verify",
 		"proxy",
 		"timeout",
@@ -3638,13 +3638,13 @@ func TestComponentDocsAPI(t *testing.T) {
 			name:             "assert endpoint",
 			endpoint:         "/api/docs/assert",
 			expectedFile:     "assert.md",
-			requiredKeywords: []string{"assert", "var", "on_failure"},
+			requiredKeywords: []string{"assert", "input_variable", "on_failure"},
 		},
 		{
 			name:             "file-read endpoint",
 			endpoint:         "/api/docs/file-read",
 			expectedFile:     "file_read.md",
-			requiredKeywords: []string{"file_read", "path", "into"},
+			requiredKeywords: []string{"file_read", "path", "output_variable"},
 		},
 		{
 			name:             "file-save endpoint",
@@ -3668,37 +3668,37 @@ func TestComponentDocsAPI(t *testing.T) {
 			name:             "json-path endpoint",
 			endpoint:         "/api/docs/json-path",
 			expectedFile:     "json_path.md",
-			requiredKeywords: []string{"json_path", "query", "into"},
+			requiredKeywords: []string{"json_path", "path", "output_variable"},
 		},
 		{
 			name:             "yaml-path endpoint",
 			endpoint:         "/api/docs/yaml-path",
 			expectedFile:     "yaml_path.md",
-			requiredKeywords: []string{"yaml_path", "query", "into"},
+			requiredKeywords: []string{"yaml_path", "path", "output_variable"},
 		},
 		{
 			name:             "xml-path endpoint",
 			endpoint:         "/api/docs/xml-path",
 			expectedFile:     "xml_path.md",
-			requiredKeywords: []string{"xml_xpath", "xpath", "query"},
+			requiredKeywords: []string{"xml_xpath", "xpath", "output_variable"},
 		},
 		{
 			name:             "xml-xpath endpoint",
 			endpoint:         "/api/docs/xml-xpath",
 			expectedFile:     "xml_path.md",
-			requiredKeywords: []string{"xml_xpath", "xpath", "query"},
+			requiredKeywords: []string{"xml_xpath", "xpath", "output_variable"},
 		},
 		{
 			name:             "component generic endpoint for assert",
 			endpoint:         "/api/docs/component?type=assert",
 			expectedFile:     "assert.md",
-			requiredKeywords: []string{"assert", "var"},
+			requiredKeywords: []string{"assert", "input_variable"},
 		},
 		{
 			name:             "component generic endpoint for json_path",
 			endpoint:         "/api/docs/component?type=json_path",
 			expectedFile:     "json_path.md",
-			requiredKeywords: []string{"json_path", "query"},
+			requiredKeywords: []string{"json_path", "path"},
 		},
 		{
 			name:             "kv endpoint",
@@ -3728,7 +3728,7 @@ func TestComponentDocsAPI(t *testing.T) {
 			name:             "sql endpoint",
 			endpoint:         "/api/docs/sql",
 			expectedFile:     "sql.md",
-			requiredKeywords: []string{"sql", "db", "output_var"},
+			requiredKeywords: []string{"sql", "db", "output_variable"},
 		},
 		{
 			name:             "sql-bulk endpoint",
@@ -3740,7 +3740,7 @@ func TestComponentDocsAPI(t *testing.T) {
 			name:             "template endpoint",
 			endpoint:         "/api/docs/template",
 			expectedFile:     "template.md",
-			requiredKeywords: []string{"template", "into", "text/template"},
+			requiredKeywords: []string{"template", "output_variable", "text/template"},
 		},
 		{
 			name:             "template-html endpoint",

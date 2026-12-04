@@ -28,7 +28,7 @@ func TestMermaidGenerationWithV1231Nodes(t *testing.T) {
         <excel_write id="export_excel" db="dw_db" file="./reports/sales.xlsx" sheet="Summary">
             SELECT * FROM replicated_records;
         </excel_write>
-        <excel_read id="read_excel" file="./reports/sales.xlsx" sheet="Summary" output_var="ReadData" />
+        <excel_read id="read_excel" file="./reports/sales.xlsx" sheet="Summary" output_variable="ReadData" />
         <html_template id="render_report" file="./reports/summary.html">
             <h1>Report</h1>
         </html_template>
@@ -85,19 +85,19 @@ func TestValidateXSDWithV1231Features(t *testing.T) {
     </databases>
     <flow>
         <group id="tx_group" tx="true" db="src_db" timeout="30s">
-            <sql id="init_sql" db="src_db" timeout="15s" output_var="ROW_COUNT">
+            <sql id="init_sql" db="src_db" timeout="15s" output_variable="ROW_COUNT">
                 CREATE TABLE IF NOT EXISTS items (id INT, name TEXT);
             </sql>
         </group>
 
-        <foreach id="loop_items" db="src_db" var="item_id" stream="true" buffer="false" mode="stream">
+        <foreach id="loop_items" db="src_db" input_variable="item_id" stream="true" buffer="false" mode="stream">
             <sql id="process_item" db="src_db">
                 UPDATE items SET processed = 1 WHERE id = 1;
             </sql>
         </foreach>
 
         <sql_bulk id="bulk_load" db="src_db" target_db="dest_db" target_table="dest_items"
-                  batch_size="1000" tablock="true" timeout="5m" output_var="BULK_ROWS">
+                  batch_size="1000" tablock="true" timeout="5m" output_variable="BULK_ROWS">
             SELECT id, name FROM items;
         </sql_bulk>
 

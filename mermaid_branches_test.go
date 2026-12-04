@@ -14,8 +14,8 @@ func TestMermaidControlFlow(t *testing.T) {
 <preflight><script id="check" lang="go"/></preflight>
 <flow>
   <parallel><script id="a"/><script id="b" language="go"/></parallel>
-  <if var="enabled" equals="true"><then><sql id="yes" target_table="items"/></then><else><script id="no"/></else></if>
-  <foreach id="items" var="item"><script id="loop_body"/></foreach>
+  <if input_variable="enabled" equals="true"><then><sql id="yes" target_table="items"/></then><else><script id="no"/></else></if>
+  <foreach id="items" input_variable="item"><script id="loop_body"/></foreach>
   <group><excel_read id="sheet" file="input.xlsx"/></group>
   <if/><while id="empty"/><unknown id="other"/>
 </flow></pipeline>`

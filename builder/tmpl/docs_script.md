@@ -14,8 +14,8 @@ The `<script>` node accepts the following attributes:
 | :--- | :--- | :--- | :--- |
 | `id` | `xs:string` | Auto (`script_N`) | Unique step identifier used for logging, telemetry, and execution flow tracking. |
 | `language` / `lang` | `xs:string` | `powershell` (in Builder) | The script engine or interpreter runtime (e.g., `go`, `powershell`, `pwsh`, `bash`, `sh`, `cmd`, `git-bash`, `zsh`, `csx`, `sql`). |
-| `output_var` / `output_variable` / `out_var` | `xs:string` | *None* | Pipeline variable name that receives the captured standard output (`stdout`) of the script. |
-| `var` / `variable` | `xs:string` | *None* | Name of an existing pipeline variable containing the script code to execute. When specified, overrides the XML body content. |
+| `output_variable` | `xs:string` | *None* | Pipeline variable name that receives the captured standard output (`stdout`) of the script. |
+| `input_variable` | `xs:string` | *None* | Name of an existing pipeline variable containing the script code to execute. When specified, overrides the XML body content. |
 | `timeout` | `xs:string` | *None* | Maximum execution duration before terminating the script (e.g., `10s`, `45s`, `5m`, `1h`). |
 | `description` | `xs:string` | *None* | Human-readable explanation displayed in logs, Mermaid flowcharts, and HTML execution summaries. |
 | `on_error` | `xs:string` | `stop` | Failure policy when the script exits with a non-zero code (`stop`, `continue`, `retry`). |
@@ -98,8 +98,8 @@ func main() {
 }
 ```
 
-### 3. Capturing Output via `output_var`
-Any content written to standard output (`stdout` / `fmt.Print` / `Write-Host` / `echo` / `Console.Write`) is captured by the engine and stored in the variable named by `output_var`:
+### 3. Capturing Output via `output_variable`
+Any content written to standard output (`stdout` / `fmt.Print` / `Write-Host` / `echo` / `Console.Write`) is captured by the engine and stored in the variable named by `output_variable`:
 - Subsequent pipeline steps can reference this variable via `{{VariableName}}` or `vars.GetString("VariableName")`.
 - Trailing newlines (`\r\n` or `\n`) are trimmed automatically to prevent formatting discrepancies.
 
@@ -139,7 +139,7 @@ This script inspects a directory, calculates file sizes and MD5 hashes, and outp
     </variables>
 
     <flow>
-        <script id="ScanDirectory" language="go" output_var="FileManifest">
+        <script id="ScanDirectory" language="go" output_variable="FileManifest">
             <![CDATA[
             package main
 
@@ -259,7 +259,7 @@ Determines the host operating system at runtime using Go's built-in `runtime.GOO
         </script>
 
         <!-- Step 2: Windows Branch -->
-        <if id="CheckWindows" var="CurrentOS" equals="windows">
+        <if id="CheckWindows" input_variable="CurrentOS" equals="windows">
             <then>
                 <script id="WindowsLog" language="powershell">
                     <![CDATA[
@@ -270,7 +270,7 @@ Determines the host operating system at runtime using Go's built-in `runtime.GOO
         </if>
 
         <!-- Step 3: Linux / macOS Branch -->
-        <if id="CheckUnix" var="CurrentOS" equals="linux">
+        <if id="CheckUnix" input_variable="CurrentOS" equals="linux">
             <then>
                 <script id="LinuxLog" language="bash">
                     <![CDATA[
@@ -451,7 +451,7 @@ Issues an HTTP POST request to an external token authority, parses the response 
                      url="https://api.internal.example.com/v1/customers"
                      method="GET"
                      headers="Authorization:Bearer {{AccessToken}},Accept:application/json"
-                     output_var="CustomersJSON" />
+                     output_variable="CustomersJSON" />
     </flow>
 </pipeline>
 ```
@@ -470,7 +470,7 @@ Demonstrates modern PowerShell Core (`pwsh`) syntax that runs identically on Lin
     </variables>
 
     <flow>
-        <script id="CheckFreeDiskSpace" language="pwsh" output_var="DiskSpaceReport">
+        <script id="CheckFreeDiskSpace" language="pwsh" output_variable="DiskSpaceReport">
             <![CDATA[
             # Cross-platform .NET DriveInfo works on Windows, Linux, and macOS
             $drives = [System.IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.DriveType -eq 'Fixed' }
@@ -511,7 +511,7 @@ A strictly POSIX-compliant shell script that runs under any Bourne-compatible sh
     </variables>
 
     <flow>
-        <script id="CleanupOldStagingFiles" language="sh" output_var="CleanResult">
+        <script id="CleanupOldStagingFiles" language="sh" output_variable="CleanResult">
             <![CDATA[
             # POSIX-compliant file purging: removes .tmp files older than 7 days
             TARGET_DIR="{{StagingDir}}"
@@ -544,7 +544,7 @@ Executes C# code using `dotnet-script`, utilizing LINQ and `System.Text.Json` to
     </variables>
 
     <flow>
-        <script id="ComputeScoreStats" language="csx" output_var="ScoreStats">
+        <script id="ComputeScoreStats" language="csx" output_variable="ScoreStats">
             <![CDATA[
             using System;
             using System.Linq;
@@ -633,7 +633,7 @@ Uses the built-in `"host/db"` integration package to inspect an active database 
         </script>
 
         <assert id="EnsureDatabaseHealthy"
-                var="DbStatus"
+                input_variable="DbStatus"
                 equals="HEALTHY"
                 message="Production database connection failed latency health probe!"
                 on_failure="halt" />
@@ -670,8 +670,8 @@ Executes code stored inside a pipeline variable rather than an inline XML body. 
         <!-- The var attribute directs Flow to execute the Go code stored in DynamicGoCode -->
         <script id="RunDynamicCode"
                 language="go"
-                var="DynamicGoCode"
-                output_var="DynamicOutput" />
+                input_variable="DynamicGoCode"
+                output_variable="DynamicOutput" />
 
         <script id="LogDynamicOutput" language="powershell">
             <![CDATA[

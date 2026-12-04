@@ -15,7 +15,7 @@ This document details how failure propagation, cooperative cancellation, transac
 | **Loops (`<foreach>`, `<while>`)** | **Abort Loop** | Remaining children in current iteration & future iterations skipped | Skipped | Active DB cursor closed immediately |
 | **Transactional Group (`<group transaction="true">`)** | **Rollback & Halt** | Skipped immediately | Skipped | Automatic `ROLLBACK` (or `ROLLBACK TO SAVEPOINT` if nested) |
 | **Assertion (`<assert on_failure="halt">`)** | **Run Fallback, Then Halt** | Skipped | Skipped | Executes nested `<on_failure>` child nodes before halting |
-| **Assertion (`<assert on_failure="warn">` / `"continue"`)** | **Warn & Continue** | **Executed normally** | **Executed normally** | Sets `fail_var`/`fail_val` and runs `<on_failure>` children |
+| **Assertion (`<assert on_failure="warn">` / `"continue"`)** | **Warn & Continue** | **Executed normally** | **Executed normally** | Sets `output_variable`/`fail_val` and runs `<on_failure>` children |
 
 ---
 
@@ -161,19 +161,19 @@ flowchart TD
 ```
 
 ### Option A: Continue Execution on Failure (`on_failure="warn"` or `"continue"`)
-Setting `on_failure="warn"` or `on_failure="continue"` logs a warning message, optionally sets a flag variable (`fail_var` / `fail_val`), executes any nested `<on_failure>` child nodes, and **allows all subsequent pipeline nodes to continue**.
+Setting `on_failure="warn"` or `on_failure="continue"` logs a warning message, optionally sets a flag variable (`output_variable` / `fail_val`), executes any nested `<on_failure>` child nodes, and **allows all subsequent pipeline nodes to continue**.
 
 ```xml
 <assert id="check_optional_feed"
-        var="FEED_STATUS"
+        input_variable="FEED_STATUS"
         equals="200"
         on_failure="warn"
-        fail_var="USING_CACHED_FEED"
+        output_variable="USING_CACHED_FEED"
         fail_val="true"
         message="External feed unavailable; falling back to cache." />
 
 <!-- Remaining nodes WILL continue executing -->
-<if var="USING_CACHED_FEED" equals="true">
+<if input_variable="USING_CACHED_FEED" equals="true">
     <then>
         <sql id="load_from_cache" db="staging_db">
             INSERT INTO active_rates SELECT * FROM cached_rates;
@@ -187,7 +187,7 @@ Even when `on_failure="halt"` (the default), any child nodes nested inside `<on_
 
 ```xml
 <assert id="verify_row_threshold"
-        var="ROW_COUNT"
+        input_variable="ROW_COUNT"
         equals="1000"
         on_failure="halt"
         message="Row count mismatch!">

@@ -124,8 +124,94 @@ func signatureOutput(format string, sigBytes, content []byte, wrap, binary bool)
 	return []byte(flowcrypto.WrapSignatureOnly(format, sigBytes) + "\n")
 }
 
+func printUsage(w io.Writer) {
+	if w == nil {
+		w = os.Stdout
+	}
+	fmt.Fprintf(w, `%s version %s
+%s
+
+Usage:
+  crypto_tool [options]
+  crypto_tool -action <op> [options]
+
+Actions (-action):
+  encrypt         Encrypt input using authenticated AES-256-GCM (default)
+  decrypt         Decrypt armored (FLOWENC:v1:...) or binary AES-256-GCM input
+  gen-key         Generate a 256-bit cryptographically secure symmetric key
+  gen-keypair     Generate an RSA, ECDSA (P-256), Ed25519, or OpenPGP keypair
+  sign            Sign input using OpenSSL (PEM), OpenPGP, or PKCS#7/CMS
+  verify          Verify detached signature or unwrap a FLOWSIGNED:v1:... envelope
+
+General & I/O Options:
+  -action <op>              Action to perform: encrypt, decrypt, gen-key, gen-keypair, sign, verify (default: "encrypt")
+  -gen-key                  Shortcut for -action gen-key
+  -in <path>                Input file path (omit or "-" for stdin)
+  -out <path>               Output file path (omit or "-" for stdout; files written with 0600 permissions)
+  -v, -version              Print version information and exit
+  -h, -help, --help, -?     Show this help message and exit
+
+Symmetric Encryption & Decryption Options:
+  -key-file <path>          Path to file containing key/passphrase (recommended; avoids process table exposure)
+  -secure-key, -key <str>   Passphrase or key for AES-256-GCM (warns on stderr; falls back to env vars)
+  -binary                   Read/write raw binary ciphertext or signature bytes instead of text-armored format
+
+Digital Signing Options (-action sign):
+  -sig-type <fmt>           Signature format: openssl (default), pgp, or pkcs7
+  -private-key, -priv <p>   Private key file path (PEM or OpenPGP)
+  -passphrase <str>         Passphrase for encrypted private keys
+  -cert <path>              X.509 certificate file path (PEM or DER; required for -sig-type pkcs7)
+  -wrap                     Bundle signature and payload into a self-verifying FLOWSIGNED:v1:... envelope
+
+Signature Verification Options (-action verify):
+  -signature, -sig <path>   Detached signature file (auto-checks <in>.sig, <in>.asc, <in>.p7s when omitted)
+  -public-key, -pub <path>  Public key file path (PEM or OpenPGP)
+  -cert <path>              X.509 certificate file path (PEM or DER)
+  -ca-cert <path>           Root/intermediate CA certificate file path for chain validation
+  -keyring <path>           OpenPGP public keyring file path
+
+Keypair & Certificate Generation Options (-action gen-keypair):
+  -keypair-type <type>      Keypair algorithm: rsa (default), ecdsa, ed25519, or pgp
+  -bits <n>                 RSA modulus bit length (default: 2048)
+  -out-priv <path>          Output path for generated private key (default: "private_key.pem")
+  -out-pub <path>           Output path for generated public key (default: "public_key.pem")
+  -out-cert <path>          Optional output path to generate a 365-day self-signed X.509 certificate
+  -cn <name>                Common Name (CN) for certificate or OpenPGP identity (default: "Flow Code Signer")
+
+Environment Variables & Key Precedence:
+  1. -secure-key / -key     Explicit CLI flag
+  2. -key-file              Protected local key file (recommended for production/CI)
+  3. FLOW_SECURE_KEY        Primary symmetric passphrase environment variable
+  4. SECURE_KEY             Fallback symmetric passphrase environment variable
+
+Examples:
+  # Generate a 256-bit symmetric key and encrypt a pipeline XML file
+  crypto_tool -gen-key -out master.key
+  crypto_tool -action encrypt -in pipeline.xml -out pipeline.xml.enc -key-file master.key
+  crypto_tool -action decrypt -in pipeline.xml.enc -out pipeline.xml -key-file master.key
+
+  # Generate an RSA keypair with certificate, sign into a unified envelope, and verify
+  crypto_tool -action gen-keypair -keypair-type rsa -out-priv priv.pem -out-pub pub.pem -out-cert cert.pem
+  crypto_tool -action sign -in pipeline.xml -out pipeline.xml.signed -private-key priv.pem -wrap
+  crypto_tool -action verify -in pipeline.xml.signed -public-key pub.pem -out verified.xml
+`, currentProductMetadata.Title, currentProductMetadata.Version, currentProductMetadata.Description)
+}
+
+func isHelpArg(arg string) bool {
+	switch strings.ToLower(strings.TrimSpace(arg)) {
+	case "help", "/?", "/h", "/help", "-?":
+		return true
+	default:
+		return false
+	}
+}
+
 func main() {
+	helpFlag := flag.Bool("help", false, "Show command-line usage and options")
+	helpShortFlag := flag.Bool("h", false, "Alias for -help")
+	helpQFlag := flag.Bool("?", false, "Alias for -help")
 	versionFlag := flag.Bool("version", false, "Show the current version of the CLI")
+	versionShortFlag := flag.Bool("v", false, "Alias for -version")
 	actionFlag := flag.String("action", "encrypt", "Action to perform: encrypt, decrypt, gen-key, sign, verify, gen-keypair")
 	genKeyFlag := flag.Bool("gen-key", false, "Shortcut to generate a cryptographically secure key")
 	inFileFlag := flag.String("in", "", "Input file path (or '-' / empty for stdin)")
@@ -155,9 +241,20 @@ func main() {
 	outCertFlag := flag.String("out-cert", "", "Optional output path to generate a self-signed X.509 certificate during gen-keypair")
 	cnFlag := flag.String("cn", "Flow Code Signer", "Common name for self-signed certificate or OpenPGP identity")
 
-	flag.Parse()
+	flag.CommandLine.Usage = func() {
+		printUsage(flag.CommandLine.Output())
+	}
 
-	if *versionFlag {
+	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
+		return
+	}
+
+	if *helpFlag || *helpShortFlag || *helpQFlag || strings.EqualFold(strings.TrimSpace(*actionFlag), "help") || (flag.NArg() > 0 && isHelpArg(flag.Arg(0))) {
+		printUsage(os.Stdout)
+		return
+	}
+
+	if *versionFlag || *versionShortFlag {
 		fmt.Printf("%s version %s\n%s\n", currentProductMetadata.Title, currentProductMetadata.Version, currentProductMetadata.Description)
 		return
 	}

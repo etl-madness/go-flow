@@ -242,7 +242,7 @@ See [packaging/README.md](packaging/README.md#installing--uninstalling-packages-
         </parallel>
 
         <!-- Conditional Execution -->
-        <if var="BatchSize" equals="10000">
+        <if input_variable="BatchSize" equals="10000">
             <then>
                 <sql_bulk id="bulk_insert_dw" target_db="target_db">
                     INSERT INTO dw.fact_orders SELECT * FROM stg_customer_orders;

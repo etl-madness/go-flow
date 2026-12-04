@@ -352,7 +352,7 @@ In cursor-driven database loops (`<foreach>`), data bugs often occur on specific
         WHERE salary >= {{MinSalary}}
         ORDER BY id;
     ]]>
-    <template id="FormatEmployeeRow" output_var="FormattedRow">
+    <template id="FormatEmployeeRow" output_variable="FormattedRow">
         Employee ID: {{.id}} | Name: {{.name}} | Salary: ${{.salary}}
     </template>
     
@@ -398,7 +398,7 @@ In cursor-driven database loops (`<foreach>`), data bugs often occur on specific
         WHERE salary >= {{MinSalary}}
         ORDER BY id;
     ]]>
-    <template id="FormatEmployeeRow" output_var="FormattedRow">
+    <template id="FormatEmployeeRow" output_variable="FormattedRow">
         Employee ID: {{.id}} | Name: {{.name}} | Salary: ${{.salary}}
     </template>
     
@@ -497,13 +497,13 @@ flowchart TD
 </script>
 ```
 
-#### Step 2: Simulate Processing & Mutate Accumulator via `output_var`
+#### Step 2: Simulate Processing & Mutate Accumulator via `output_variable`
 
-Flow captures anything written to standard output (`stdout`) and updates the variable specified by `output_var`:
+Flow captures anything written to standard output (`stdout`) and updates the variable specified by `output_variable`:
 
 ```xml
 <!-- Go Version -->
-<script id="IncrementProcessedCount" language="go" output_var="ProcessedCount">
+<script id="IncrementProcessedCount" language="go" output_variable="ProcessedCount">
     <![CDATA[
         package main
         import ("fmt"; "host/vars")
@@ -516,7 +516,7 @@ Flow captures anything written to standard output (`stdout`) and updates the var
 </script>
 
 <!-- CSX Version -->
-<script id="IncrementProcessedCount" language="csx" output_var="ProcessedCount">
+<script id="IncrementProcessedCount" language="csx" output_variable="ProcessedCount">
     <![CDATA[
         using System;
 
@@ -527,11 +527,11 @@ Flow captures anything written to standard output (`stdout`) and updates the var
 </script>
 ```
 
-#### Step 3: Update Loop Termination Condition via `output_var`
+#### Step 3: Update Loop Termination Condition via `output_variable`
 
 ```xml
 <!-- Go Version -->
-<script id="UpdateLoopStatus" language="go" output_var="JobStatus">
+<script id="UpdateLoopStatus" language="go" output_variable="JobStatus">
     <![CDATA[
         package main
         import ("fmt"; "host/vars")
@@ -548,7 +548,7 @@ Flow captures anything written to standard output (`stdout`) and updates the var
 </script>
 
 <!-- CSX Version -->
-<script id="UpdateLoopStatus" language="csx" output_var="JobStatus">
+<script id="UpdateLoopStatus" language="csx" output_variable="JobStatus">
     <![CDATA[
         using System;
 
@@ -624,8 +624,8 @@ flowchart TD
 | `equals` / `value` | *(required)* | Expected value (case-insensitive string comparison). |
 | `message` | `""` | Informative error or diagnostic message logged upon failure. |
 | `on_failure` | `halt` (default) \| `warn` | `halt` stops the pipeline immediately; `warn` logs the failure and continues. |
-| `fail_var` | `""` | Optional variable name to set upon failure (e.g., `DEBUG_ALERT`). |
-| `fail_val` | `"true"` | Value assigned to `fail_var` when assertion fails. |
+| `output_variable` | `""` | Optional variable name to set upon failure (e.g., `DEBUG_ALERT`). |
+| `fail_val` | `"true"` | Value assigned to `output_variable` when assertion fails. |
 | `<on_failure>` | *(child block)* | Container of child nodes (`<script>`, `<sql>`, etc.) executed exclusively if the assertion fails. |
 
 ---
@@ -637,20 +637,20 @@ Verify that the while loop terminated because `JobStatus` reached `"COMPLETED"` 
 ```xml
 <flow>
     <!-- While Loop Execution -->
-    <while id="MonitorWhileLoop" var="JobStatus" equals="RUNNING" max_iterations="5">
+    <while id="MonitorWhileLoop" input_variable="JobStatus" equals="RUNNING" max_iterations="5">
         <!-- ... child steps mutating ProcessedCount and JobStatus ... -->
     </while>
 
     <!-- Fail-fast assertion: Ensure JobStatus is COMPLETED -->
     <assert id="VerifyJobCompleted" 
-            var="JobStatus" 
+            input_variable="JobStatus" 
             equals="COMPLETED" 
             message="State Error: Expected JobStatus to be COMPLETED after while loop!" 
             on_failure="halt" />
 
     <!-- Fail-fast assertion: Verify exact processed record volume -->
     <assert id="VerifyProcessedVolume" 
-            var="ProcessedCount" 
+            input_variable="ProcessedCount" 
             equals="75" 
             message="Volume Mismatch: Expected ProcessedCount to reach exactly 75!" 
             on_failure="halt" />
@@ -666,7 +666,7 @@ When an assertion fails, standard execution halts. By nesting an embedded Go or 
 #### Embedded Go (`language="go"`) inside `<on_failure>`
 ```xml
 <assert id="ValidateBatchThreshold" 
-        var="ProcessedCount" 
+        input_variable="ProcessedCount" 
         equals="75" 
         on_failure="halt" 
         message="Critical Assertion Failed: ProcessedCount did not reach expected threshold!">
@@ -714,7 +714,7 @@ When an assertion fails, standard execution halts. By nesting an embedded Go or 
 #### C# Script (`language="csx"`) inside `<on_failure>`
 ```xml
 <assert id="ValidateBatchThreshold" 
-        var="ProcessedCount" 
+        input_variable="ProcessedCount" 
         equals="75" 
         on_failure="halt" 
         message="Critical Assertion Failed: ProcessedCount did not reach expected threshold!">
@@ -767,11 +767,11 @@ In staging or non-critical diagnostic workflows, you can flag state anomalies wi
 ```xml
 <!-- Log warning and set DEBUG_ANOMALY=true if salary threshold was altered -->
 <assert id="CheckExpectedSalaryFilter" 
-        var="MinSalary" 
+        input_variable="MinSalary" 
         equals="100000.00" 
         on_failure="warn" 
         message="Warning: MinSalary was overridden from default baseline!" 
-        fail_var="DEBUG_ANOMALY" 
+        output_variable="DEBUG_ANOMALY" 
         fail_val="true" />
 
 <!-- Downstream diagnostic step checks flag -->
@@ -802,7 +802,7 @@ In staging or non-critical diagnostic workflows, you can flag state anomalies wi
 | **Mutate Variable** | Print to stdout + `output_var="VarName"` | `Console.Write(...)` + `output_var="VarName"` |
 | **Interactive Console Read** | `bufio.NewReader(os.Stdin).ReadString('\n')` | `Console.ReadLine()` |
 | **Halt with Error** | `panic("reason")` or `os.Exit(1)` | `throw new Exception("reason")` or `Environment.Exit(1)` |
-| **Declarative Assertion** | `<assert var="K" equals="V" />` | `<assert var="K" equals="V" />` |
+| **Declarative Assertion** | `<assert input_variable="K" equals="V" />` | `<assert input_variable="K" equals="V" />` |
 | **Assertion Failure Hook** | `<on_failure>` with `<script language="go">` | `<on_failure>` with `<script language="csx">` |
 | **Clean Normal Exit** | Normal function return | Normal script completion |
 | **Rich Library Access** | Standard Go packages (fmt, strings, time, etc.) | Full .NET BCL, LINQ, `System.Text.Json`, NuGet |
@@ -856,7 +856,7 @@ Format step results as JSON, Pretty JSON, or Markdown for log aggregators or doc
 | **Prompt user** | `reader.ReadString('\n')` | `string input = Console.ReadLine();` |
 | **Trigger failure halt** | `panic("Validation failed")` | `throw new Exception("Validation failed");` |
 | **Dump JSON payload** | `bytes, _ := json.Marshal(allVars); panic(string(bytes))` | `string json = JsonSerializer.Serialize(vars); throw new Exception(json);` |
-| **Assert and fail-fast** | `<assert var="Status" equals="COMPLETED" on_failure="halt" />` | *(Declarative XML tag; language-agnostic)* |
-| **Assert with warning flag** | `<assert var="Env" equals="prod" on_failure="warn" fail_var="DIRTY" />` | *(Declarative XML tag; language-agnostic)* |
+| **Assert and fail-fast** | `<assert input_variable="Status" equals="COMPLETED" on_failure="halt" />` | *(Declarative XML tag; language-agnostic)* |
+| **Assert with warning flag** | `<assert input_variable="Env" equals="prod" on_failure="warn" output_variable="DIRTY" />` | *(Declarative XML tag; language-agnostic)* |
 | **Post-mortem state dump** | `<on_failure>` wrapping Go diagnostic dump | `<on_failure>` wrapping CSX `System.Text.Json` dump |
 

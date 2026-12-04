@@ -164,6 +164,9 @@ func formatContent(content string, indent string) string {
 func renderNodeXML(node PipelineNode, indent string) string {
 	var buf bytes.Buffer
 	tag := node.NodeType
+	if tag == "xml_path" {
+		tag = "xml_xpath"
+	}
 
 	var keys []string
 	for k := range node.Attributes {
@@ -175,16 +178,18 @@ func renderNodeXML(node PipelineNode, indent string) string {
 	preferredOrder := []string{
 		"id", "name", "driver", "connection_string", "workload",
 		"db", "database", "target_db", "target_database", "target_table", "table",
-		"file", "path", "sheet", "source",
-		"into", "output_var", "var", "equals", "variable",
-		"transaction", "tx", "timeout", "ttl",
-		"stream", "buffer", "mode", "language",
+		"file_path", "file", "path", "filename", "sheet", "xpath", "jsonpath", "yamlpath",
+		"input_variable", "equals", "operator", "value", "output_variable", "status_code_var",
+		"on_failure", "fail_val", "message",
+		"transaction", "session", "tx", "timeout", "ttl",
+		"stream", "buffer", "mode", "append", "language",
 		"batch_size", "stage_store", "stage_prefix", "stage_format",
 		"tablock", "check_constraints", "fire_triggers", "keep_nulls",
-		"header", "op", "bucket", "key", "value",
+		"header", "op", "bucket", "target_bucket", "key",
 		"remote_path", "local_path", "dest_path", "overwrite", "recursive",
-		"engine", "url", "auth", "user", "password", "spn", "keytab", "ccache", "principal", "realm", "krb5_conf",
-		"file", "class_name", "args", "conf", "queue", "job_name", "wait", "poll_interval", "job_id_var",
+		"engine", "uri", "url", "method", "headers", "content_type", "data",
+		"auth", "user", "password", "spn", "keytab", "ccache", "principal", "realm", "krb5_conf",
+		"class_name", "args", "conf", "queue", "job_name", "wait", "poll_interval", "job_id_var", "app_id_var",
 		"condition", "max_iterations", "max_threads", "threads", "max_concurrency", "concurrency",
 		"on_error", "retries", "retry_delay", "retry_backoff", "retry_max_delay", "retry_on",
 		"retry_count", "retry_interval", "description",

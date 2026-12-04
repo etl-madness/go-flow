@@ -87,7 +87,7 @@ In [`builder/catalog.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-fl
         {Name: "follow_redirects", Label: "Follow Redirects", Type: "select", Mandatory: false, Default: "true", Options: []string{"true", "false"}, Description: "Follow HTTP 3xx redirect responses automatically"},
         {Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Step explanation displayed in logs and flowcharts"},
     },
-    DefaultXML: `<http_client id="FetchRemoteData" url="https://api.example.com/data" method="GET" into="ApiResponse" />`,
+    DefaultXML: `<http_client id="FetchRemoteData" url="https://api.example.com/data" method="GET" output_variable="ApiResponse" />`,
 }
 ```
 
