@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -3503,6 +3504,76 @@ func TestConnectionStringsDocUI(t *testing.T) {
 	}
 	if !strings.Contains(string(canvasBytes), "openDbDocsModal()") {
 		t.Errorf("expected canvas_nodes.html to contain openDbDocsModal()")
+	}
+
+	// Verify every jumpToDbSection target ID exists as an h2/h3 slug in both database_connection_strings.md copies
+	slugRe := regexp.MustCompile(`[^a-z0-9]+`)
+	extractHeadingSlugs := func(mdPath string) map[string]bool {
+		raw, readErr := os.ReadFile(mdPath)
+		if readErr != nil {
+			t.Fatalf("failed reading %s: %v", mdPath, readErr)
+		}
+		slugs := make(map[string]bool)
+		inFence := false
+		for _, ln := range strings.Split(string(raw), "\n") {
+			trimmed := strings.TrimSpace(ln)
+			if strings.HasPrefix(trimmed, "```") {
+				inFence = !inFence
+				continue
+			}
+			if inFence {
+				continue
+			}
+			var headingText string
+			if strings.HasPrefix(ln, "## ") {
+				headingText = strings.TrimSpace(ln[3:])
+			} else if strings.HasPrefix(ln, "### ") {
+				headingText = strings.TrimSpace(ln[4:])
+			}
+			if headingText != "" {
+				slug := "sec-" + strings.Trim(slugRe.ReplaceAllString(strings.ToLower(headingText), "-"), "-")
+				slugs[slug] = true
+			}
+		}
+		return slugs
+	}
+
+	docSlugs := extractHeadingSlugs(filepath.Join("..", "docs", "database_connection_strings.md"))
+	embeddedSlugs := extractHeadingSlugs(filepath.Join("tmpl", "docs_connection_strings.md"))
+
+	expectedJumpSlugs := map[string]string{
+		"postgresql": "sec-3-postgresql",
+		"mysql":      "sec-4-mysql-mariadb",
+		"sqlserver":  "sec-5-microsoft-sql-server-azure-sql",
+		"azuresql":   "sec-microsoft-entra-id-azure-ad-connection-examples",
+		"sqlite":     "sec-6-sqlite",
+		"oracle":     "sec-7-oracle-database",
+		"kv":         "sec-8-key-value-storage-engines",
+		"redis":      "sec-redis-valkey",
+		"bbolt":      "sec-bbolt-embedded-kv",
+		"badger":     "sec-badgerdb-embedded-lsm-tree-kv",
+		"etcd":       "sec-etcd-distributed-kv-v3",
+		"hadoop":     "sec-9-hadoop-big-data-storage-sql-engines-flow-v1-4-8",
+		"hdfs":       "sec-9-1-native-hdfs-rpc-driver-hdfs",
+		"webhdfs":    "sec-9-2-webhdfs-httpfs-apache-knox-driver-webhdfs-swebhdfs-httpfs",
+		"hive":       "sec-9-3-apache-hive-spark-sql-thrift-server-impala-driver-hive-hive2-impala-sparksql",
+		"trino":      "sec-9-4-trino-driver-trino",
+	}
+
+	for key, slug := range expectedJumpSlugs {
+		pairSnippet := fmt.Sprintf("'%s': '%s'", key, slug)
+		if !strings.Contains(tmplStr, pairSnippet) {
+			t.Errorf("expected tmpl/index.html jumpToDbSection map to contain %s", pairSnippet)
+		}
+		if !strings.Contains(IndexHTML, pairSnippet) {
+			t.Errorf("expected html_content.go IndexHTML jumpToDbSection map to contain %s", pairSnippet)
+		}
+		if !docSlugs[slug] {
+			t.Errorf("jump target %q (%s) missing from ../docs/database_connection_strings.md headings", slug, key)
+		}
+		if !embeddedSlugs[slug] {
+			t.Errorf("jump target %q (%s) missing from tmpl/docs_connection_strings.md headings", slug, key)
+		}
 	}
 }
 
