@@ -1096,6 +1096,7 @@ const IndexHTML = `
                     <button type="button" onclick="jumpToDbSection('sqlite')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-emerald-600 text-slate-300 hover:text-white transition cursor-pointer">SQLite</button>
                     <button type="button" onclick="jumpToDbSection('oracle')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-orange-600 text-slate-300 hover:text-white transition cursor-pointer">Oracle</button>
                     <button type="button" onclick="jumpToDbSection('kv')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-purple-600 text-slate-300 hover:text-white transition cursor-pointer">KV Stores</button>
+                    <button type="button" onclick="jumpToDbSection('hadoop')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-teal-600 text-slate-300 hover:text-white transition cursor-pointer">Hadoop</button>
                 </div>
             </div>
 
@@ -3653,10 +3654,13 @@ const IndexHTML = `
         let dbDocsLoaded = false;
 
         function getModalCurrentDriver() {
-            const driverSelect = document.querySelector('#modal-fields-container select[name="attr_driver"]');
-            if (driverSelect && driverSelect.value) return driverSelect.value;
-            const dbSelect = document.getElementById('db-conn-driver');
-            if (dbSelect && dbSelect.value) return dbSelect.value;
+            const driverField = document.querySelector('#modal-fields-container [name="attr_driver"]');
+            if (driverField && driverField.value) return driverField.value;
+            const dbModal = document.getElementById('database-modal');
+            if (dbModal && !dbModal.classList.contains('hidden')) {
+                const dbSelect = document.getElementById('db-conn-driver');
+                if (dbSelect && dbSelect.value) return dbSelect.value;
+            }
             return '';
         }
 
@@ -3703,29 +3707,66 @@ const IndexHTML = `
 
         function jumpToDbSection(driver) {
             if (!driver) return;
-            driver = driver.toLowerCase();
+            driver = driver.toLowerCase().trim();
+            const filterInput = document.getElementById('db-docs-filter');
+            if (filterInput && filterInput.value) {
+                clearDbDocsFilter();
+            }
             const map = {
                 'postgres': 'sec-3-postgresql',
                 'postgresql': 'sec-3-postgresql',
                 'mysql': 'sec-4-mysql-mariadb',
                 'mariadb': 'sec-4-mysql-mariadb',
-                'sqlserver': 'sec-5-microsoft-sql-server-mssql',
-                'mssql': 'sec-5-microsoft-sql-server-mssql',
-                'azuresql': 'sec-5-microsoft-sql-server-mssql',
-                'azure': 'sec-5-microsoft-sql-server-mssql',
+                'sqlserver': 'sec-5-microsoft-sql-server-azure-sql',
+                'mssql': 'sec-5-microsoft-sql-server-azure-sql',
+                'azuresql': 'sec-microsoft-entra-id-azure-ad-connection-examples',
+                'azure': 'sec-microsoft-entra-id-azure-ad-connection-examples',
+                'azuread': 'sec-microsoft-entra-id-azure-ad-connection-examples',
                 'entra': 'sec-microsoft-entra-id-azure-ad-connection-examples',
                 'sqlite': 'sec-6-sqlite',
                 'sqlite3': 'sec-6-sqlite',
                 'oracle': 'sec-7-oracle-database',
+                'ora': 'sec-7-oracle-database',
                 'godror': 'sec-7-oracle-database',
-                'kv': 'sec-8-key-value-stores-bbolt-badger-redis-etcd',
-                'redis': 'sec-8-key-value-stores-bbolt-badger-redis-etcd',
-                'badger': 'sec-8-key-value-stores-bbolt-badger-redis-etcd',
-                'bbolt': 'sec-8-key-value-stores-bbolt-badger-redis-etcd',
-                'etcd': 'sec-8-key-value-stores-bbolt-badger-redis-etcd'
+                'kv': 'sec-8-key-value-storage-engines',
+                'redis': 'sec-redis-valkey',
+                'valkey': 'sec-redis-valkey',
+                'bbolt': 'sec-bbolt-embedded-kv',
+                'badger': 'sec-badgerdb-embedded-lsm-tree-kv',
+                'etcd': 'sec-etcd-distributed-kv-v3',
+                'hadoop': 'sec-9-hadoop-big-data-storage-sql-engines-flow-v1-4-8',
+                'hdfs': 'sec-9-1-native-hdfs-rpc-driver-hdfs',
+                'webhdfs': 'sec-9-2-webhdfs-httpfs-apache-knox-driver-webhdfs-swebhdfs-httpfs',
+                'swebhdfs': 'sec-9-2-webhdfs-httpfs-apache-knox-driver-webhdfs-swebhdfs-httpfs',
+                'httpfs': 'sec-9-2-webhdfs-httpfs-apache-knox-driver-webhdfs-swebhdfs-httpfs',
+                'hive': 'sec-9-3-apache-hive-spark-sql-thrift-server-impala-driver-hive-hive2-impala-sparksql',
+                'hive2': 'sec-9-3-apache-hive-spark-sql-thrift-server-impala-driver-hive-hive2-impala-sparksql',
+                'impala': 'sec-9-3-apache-hive-spark-sql-thrift-server-impala-driver-hive-hive2-impala-sparksql',
+                'sparksql': 'sec-9-3-apache-hive-spark-sql-thrift-server-impala-driver-hive-hive2-impala-sparksql',
+                'trino': 'sec-9-4-trino-driver-trino'
             };
             const targetId = map[driver] || ('sec-' + driver);
-            const targetEl = document.getElementById(targetId);
+            const container = document.getElementById('db-docs-body');
+            let targetEl = container ? container.querySelector('[id="' + targetId + '"]') : document.getElementById(targetId);
+            if (!targetEl && container) {
+                const fallbackKeywords = {
+                    'sqlserver': 'microsoft sql server',
+                    'mssql': 'microsoft sql server',
+                    'azuresql': 'entra id',
+                    'azure': 'entra id',
+                    'entra': 'entra id',
+                    'kv': 'key-value',
+                    'hadoop': 'hadoop'
+                };
+                const needle = fallbackKeywords[driver] || driver;
+                const headings = container.querySelectorAll('h2, h3');
+                for (let i = 0; i < headings.length; i++) {
+                    if ((headings[i].textContent || '').toLowerCase().includes(needle)) {
+                        targetEl = headings[i];
+                        break;
+                    }
+                }
+            }
             if (targetEl) {
                 targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 targetEl.classList.add('bg-blue-900/40', 'p-1', 'rounded', 'transition-colors');
