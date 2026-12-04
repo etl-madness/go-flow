@@ -58,6 +58,13 @@ type DiagramNode struct {
 	Var         string        `xml:"var,attr"`
 	Equals      string        `xml:"equals,attr"`
 	Condition   string        `xml:"condition,attr"`
+	Op          string        `xml:"op,attr"`
+	RemotePath  string        `xml:"remote_path,attr"`
+	DestPath    string        `xml:"dest_path,attr"`
+	Engine      string        `xml:"engine,attr"`
+	Queue       string        `xml:"queue,attr"`
+	Key         string        `xml:"key,attr"`
+	JobName     string        `xml:"job_name,attr"`
 	Children    []DiagramNode `xml:",any"`
 	Then        *DiagramBlock `xml:"then"`
 	Else        *DiagramBlock `xml:"else"`
@@ -221,6 +228,71 @@ func (g *MermaidGenerator) ProcessNode(node DiagramNode) (string, string) {
 		}
 		g.builder.WriteString(fmt.Sprintf("    %s[\"%s\"]\n", id, label))
 		return id, id
+
+	case "hdfs":
+		id := node.ID
+		if id == "" {
+			id = g.nextID("hdfs")
+		}
+		op := strings.ToUpper(strings.TrimSpace(node.Op))
+		if op == "" {
+			op = "OP"
+		}
+		label := fmt.Sprintf("%s<br/>(HDFS %s)", id, op)
+		if node.RemotePath != "" {
+			label += fmt.Sprintf("<br/>🐘 %s", node.RemotePath)
+		}
+		g.builder.WriteString(fmt.Sprintf("    %s[\"%s\"]\n", id, label))
+		return id, id
+
+	case "hadoop_job", "livy", "yarn_job":
+		id := node.ID
+		if id == "" {
+			id = g.nextID(nodeName)
+		}
+		engine := strings.ToUpper(strings.TrimSpace(node.Engine))
+		if engine == "" {
+			if nodeName == "yarn_job" {
+				engine = "YARN"
+			} else {
+				engine = "LIVY"
+			}
+		}
+		label := fmt.Sprintf("%s<br/>(%s / %s)", id, strings.ToUpper(nodeName), engine)
+		if node.JobName != "" {
+			label += fmt.Sprintf("<br/>🚀 %s", node.JobName)
+		} else if node.File != "" {
+			label += fmt.Sprintf("<br/>🚀 %s", node.File)
+		}
+		if node.Queue != "" {
+			label += fmt.Sprintf("<br/>queue: %s", node.Queue)
+		}
+		g.builder.WriteString(fmt.Sprintf("    %s[\"%s\"]\n", id, label))
+		return id, id
+
+	case "lock":
+		lStart := g.nextID("lock_start")
+		lEnd := g.nextID("lock_end")
+		lockTitle := "🔒 Lock"
+		if node.Key != "" {
+			lockTitle += fmt.Sprintf(": %s", node.Key)
+		} else if node.ID != "" {
+			lockTitle += fmt.Sprintf(": %s", node.ID)
+		}
+		g.builder.WriteString(fmt.Sprintf("    %s[\"%s\"]\n", lStart, lockTitle))
+		g.builder.WriteString(fmt.Sprintf("    %s((\"🔓 Release\"))\n", lEnd))
+		if len(node.Children) > 0 {
+			firstEntry, lastExit := g.ProcessSequence(node.Children, "")
+			if firstEntry != "" {
+				g.builder.WriteString(fmt.Sprintf("    %s --> %s\n", lStart, firstEntry))
+			}
+			if lastExit != "" {
+				g.builder.WriteString(fmt.Sprintf("    %s --> %s\n", lastExit, lEnd))
+			}
+		} else {
+			g.builder.WriteString(fmt.Sprintf("    %s --> %s\n", lStart, lEnd))
+		}
+		return lStart, lEnd
 
 	case "group":
 		if len(node.Children) > 0 {

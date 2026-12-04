@@ -240,8 +240,8 @@ func insertNodeTree(scriptID int64, section string, n rawXMLNode, parentNodeID *
 		return nil
 	}
 
-	// Container tags or nodes with child elements (group, parallel, foreach, while, etc.)
-	isContainerTag := tag == "group" || tag == "parallel" || tag == "foreach" || tag == "while"
+	// Container tags or nodes with child elements (group, parallel, foreach, while, lock, etc.)
+	isContainerTag := tag == "group" || tag == "parallel" || tag == "foreach" || tag == "while" || tag == "lock"
 	driverText, children := parseContainerInner(n.InnerXML)
 
 	if isContainerTag || len(children) > 0 {

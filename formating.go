@@ -568,6 +568,22 @@ func (s *DatabaseSink) registerNodesRecursive(nodes []flow.PipelineNode, parentP
 				}
 				hasTarget = true
 			}
+		case flow.NodeLock:
+			if node.Lock != nil && node.Lock.DBName != "" {
+				target = NodeDBTarget{
+					NodeKind: "lock",
+					DBName:   node.Lock.DBName,
+				}
+				hasTarget = true
+			}
+		case flow.NodeHDFS:
+			if node.HDFS != nil && node.HDFS.DBName != "" {
+				target = NodeDBTarget{
+					NodeKind: "hdfs",
+					DBName:   node.HDFS.DBName,
+				}
+				hasTarget = true
+			}
 		}
 
 		if hasTarget {
@@ -579,6 +595,9 @@ func (s *DatabaseSink) registerNodesRecursive(nodes []flow.PipelineNode, parentP
 
 		if len(node.Children) > 0 {
 			s.registerNodesRecursive(node.Children, path)
+		}
+		if node.Kind == flow.NodeLock && node.Lock != nil && len(node.Lock.Children) > 0 && len(node.Children) == 0 {
+			s.registerNodesRecursive(node.Lock.Children, path)
 		}
 		if len(node.ElseNodes) > 0 {
 			s.registerNodesRecursive(node.ElseNodes, path)
@@ -678,6 +697,21 @@ func nodeIdentityFromAST(node flow.PipelineNode) (string, string) {
 		return "foreach", node.GroupID
 	case flow.NodeWhile:
 		return "while", node.GroupID
+	case flow.NodeLock:
+		if node.Lock != nil {
+			return "lock", node.Lock.ID
+		}
+		return "lock", node.GroupID
+	case flow.NodeHDFS:
+		if node.HDFS != nil {
+			return "hdfs", node.HDFS.ID
+		}
+		return "hdfs", ""
+	case flow.NodeHadoopJob:
+		if node.HadoopJob != nil {
+			return "hadoop_job", node.HadoopJob.ID
+		}
+		return "hadoop_job", ""
 	default:
 		return "unknown", ""
 	}
