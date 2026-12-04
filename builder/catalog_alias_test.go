@@ -13,7 +13,7 @@ func TestHTMLTemplateAliasesUseIndependentFields(t *testing.T) {
 		t.Fatal("HTML template component or its alias is missing")
 	}
 
-	if !reflect.DeepEqual(primary.Fields, alias.Fields) || len(primary.Fields) != 8 {
+	if !reflect.DeepEqual(primary.Fields, alias.Fields) || len(primary.Fields) != 7 {
 		t.Fatalf("HTML template fields differ: primary=%+v alias=%+v", primary.Fields, alias.Fields)
 	}
 	alias.Fields[0].Label = "changed"

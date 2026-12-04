@@ -16,7 +16,7 @@ When executed, `<yarn_job>` performs the standard YARN REST submission lifecycle
    - Stores the allocated `application-id` into `job_id_var` (or `app_id_var`) if configured.
 3. **Poll Until Completion** (when `wait="true"`, the default):
    - Polls `GET <url>/ws/v1/cluster/apps/{application-id}` every `poll_interval` (default `3s`) until the application reaches a terminal state:
-     - `state="FINISHED"` and `finalStatus="SUCCEEDED"` → node succeeds and stores the final YARN JSON response in `output_var`.
+     - `state="FINISHED"` and `finalStatus="SUCCEEDED"` → node succeeds and stores the final YARN JSON response in `output_variable`.
      - `state="FINISHED"` with any other `finalStatus` (e.g., `FAILED`, `KILLED`), or `state="FAILED"` / `state="KILLED"` → node fails and surfaces YARN's `diagnostics`.
 4. **Automatic Remote Kill on Cancellation / Timeout**:
    - If the node hits `timeout`, the pipeline context cancels, or `Executor.CancelRun(runID)` is called while polling, `flow` automatically sends `PUT <url>/ws/v1/cluster/apps/{application-id}/state` with `{"state":"KILLED"}` so orphaned YARN containers do not keep running.
@@ -35,7 +35,7 @@ When executed, `<yarn_job>` performs the standard YARN REST submission lifecycle
 | `poll_interval` | — | No | `3s` | Polling interval while waiting for completion (Go duration string, e.g., `2s`, `10s`). |
 | `timeout` | — | No | `30m` | Overall deadline for submission and polling before killing the YARN application. |
 | `job_id_var` | `app_id_var` | No | — | Pipeline variable that receives the YARN `application-id` (e.g., `application_1700000000000_0042`). |
-| `output_var` | `out_var` | No | — | Pipeline variable that receives the final YARN status JSON response. |
+| `output_variable` | `output_variable` | No | — | Pipeline variable that receives the final YARN status JSON response. |
 | `auth` | — | No | `none` | Authentication mode: `none`, `basic`, or `kerberos` / `spnego`. |
 | `user` | `username` | No | — | Username for `basic` auth. |
 | `password` | `pass` | No | — | Password for `basic` auth (or Kerberos password login). |
@@ -76,7 +76,7 @@ Submits a YARN application, waits for completion, captures the `application-id`,
                   poll_interval="5s"
                   timeout="45m"
                   job_id_var="YARN_APP_ID"
-                  output_var="YARN_STATUS_JSON">
+                  output_variable="YARN_STATUS_JSON">
             <![CDATA[
             {
               "application-type": "YARN",
@@ -101,9 +101,9 @@ Submits a YARN application, waits for completion, captures the `application-id`,
         </yarn_job>
 
         <json_path id="extract_tracking_url"
-                   var="YARN_STATUS_JSON"
+                   input_variable="YARN_STATUS_JSON"
                    path="$.app.trackingUrl"
-                   output_var="TRACKING_URL" />
+                   output_variable="TRACKING_URL" />
 
         <script id="log_result" language="go">
             package main
@@ -144,7 +144,7 @@ Authenticates to a Kerberized ResourceManager using a keytab and SPNEGO. You can
           poll_interval="5s"
           timeout="1h"
           job_id_var="SECURE_APP_ID"
-          output_var="SECURE_APP_STATUS">
+          output_variable="SECURE_APP_STATUS">
     <![CDATA[
     {
       "application-type": "MAPREDUCE",
@@ -172,7 +172,7 @@ Submits a long-running YARN application without blocking the pipeline, returning
           job_name="historical_backfill_2025"
           wait="false"
           job_id_var="BACKFILL_APP_ID"
-          output_var="SUBMIT_RESPONSE">
+          output_variable="SUBMIT_RESPONSE">
     <![CDATA[
     {
       "application-type": "YARN",

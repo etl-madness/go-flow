@@ -25,7 +25,9 @@ go build -o crypto_tool ./crypto_tool
 ### Encryption & Symmetric Keys
 | Flag | Type | Default | Description |
 | :--- | :---: | :---: | :--- |
-| `-action` | `string` | `encrypt` | Action to execute: `encrypt`, `decrypt`, `gen-key`, `sign`, `verify`, or `gen-keypair`. |
+| `-h`, `-help`, `--help`, `-?` | `bool` | `false` | Show command-line usage, grouped options, key precedence, and examples, then exit. |
+| `-v`, `-version` | `bool` | `false` | Print `crypto_tool` version information and exit. |
+| `-action` | `string` | `encrypt` | Action to execute: `encrypt`, `decrypt`, `gen-key`, `sign`, `verify`, `gen-keypair`, or `help`. |
 | `-gen-key` | `bool` | `false` | Shortcut for `-action gen-key`. Generates a 256-bit cryptographically secure key. |
 | `-in` | `string` | `""` | Input file path (or `-` / empty for standard input `stdin`). |
 | `-out` | `string` | `""` | Output file path (or `-` / empty for standard output `stdout`). |

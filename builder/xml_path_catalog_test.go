@@ -9,7 +9,7 @@ func TestXMLPathAliasesPreserveMetadata(t *testing.T) {
 	catalog := GetCatalog()
 	primary := catalog.GetComponentByType("xml_xpath")
 	alias := catalog.GetComponentByType("xml_path")
-	if primary == nil || alias == nil || len(primary.Fields) != 8 || len(alias.Fields) != 8 {
+	if primary == nil || alias == nil || len(primary.Fields) != 7 || len(alias.Fields) != 7 {
 		t.Fatal("XML path component or its alias is missing fields")
 	}
 	if primary.Fields[4].Description != "Output format: text (joined text), xml (raw tags), json_array" ||

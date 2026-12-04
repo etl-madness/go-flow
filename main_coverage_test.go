@@ -266,7 +266,7 @@ func TestRunCLIPipelineExecutionAndErrorBranches(t *testing.T) {
 
 	// Pipeline that fails execution (assert failure) in both default and stream modes
 	failPipe := filepath.Join(dir, "fail.xml")
-	failXML := `<pipeline><variables><variable name="x" value="ok"/></variables><flow><assert id="a1" var="x" equals="nope" message="boom"/></flow></pipeline>`
+	failXML := `<pipeline><variables><variable name="x" value="ok"/></variables><flow><assert id="a1" input_variable="x" equals="nope" message="boom"/></flow></pipeline>`
 	if err := os.WriteFile(failPipe, []byte(failXML), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -291,8 +291,8 @@ func TestRunCLIPipelineExecutionAndErrorBranches(t *testing.T) {
 	failLogXML := `<pipeline>
 		<variables><variable name="x" value="ok"/></variables>
 		<databases><database name="log_db" driver="sqlite">` + logDBPath + `</database></databases>
-		<preflight><assert id="p1" var="x" equals="ok"/></preflight>
-		<flow><assert id="a1" var="x" equals="nope" message="boom"/></flow>
+		<preflight><assert id="p1" input_variable="x" equals="ok"/></preflight>
+		<flow><assert id="a1" input_variable="x" equals="nope" message="boom"/></flow>
 	</pipeline>`
 	if err := os.WriteFile(failLogPipe, []byte(failLogXML), 0600); err != nil {
 		t.Fatal(err)

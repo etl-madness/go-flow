@@ -144,8 +144,9 @@ func ImportPipelineFromBytes(data []byte, defaultName, customName, sourcePath st
 	return script, nil
 }
 
-// Helper to extract XML attributes into a map, ignoring XML schema namespaces
-func extractAttrs(attrs []xml.Attr) map[string]string {
+// Helper to extract XML attributes into a map, ignoring XML schema namespaces,
+// and normalizing legacy variable aliases to flow v1.5.0 canonical attributes.
+func extractAttrs(tag string, attrs []xml.Attr) map[string]string {
 	res := make(map[string]string)
 	for _, a := range attrs {
 		if a.Name.Space == "xmlns" || a.Name.Local == "xmlns" || strings.HasPrefix(a.Name.Local, "xmlns:") {
@@ -156,7 +157,48 @@ func extractAttrs(attrs []xml.Attr) map[string]string {
 		}
 		res[a.Name.Local] = a.Value
 	}
+	normalizeLegacyVariableAttrs(strings.ToLower(tag), res)
 	return res
+}
+
+// normalizeLegacyVariableAttrs migrates pre-v1.5.0 variable attribute aliases to
+// canonical input_variable / output_variable names for pipeline execution nodes.
+func normalizeLegacyVariableAttrs(tag string, attrs map[string]string) {
+	if tag == "" || tag == "variable" || tag == "variables" || tag == "database" || tag == "databases" || tag == "pipeline" {
+		return
+	}
+
+	promote := func(canonical string, aliases ...string) {
+		for _, alias := range aliases {
+			if val, ok := attrs[alias]; ok {
+				if attrs[canonical] == "" && val != "" {
+					attrs[canonical] = val
+				}
+				delete(attrs, alias)
+			}
+		}
+	}
+
+	switch tag {
+	case "template", "template_html", "html_template", "file_read", "excel_read":
+		promote("output_variable", "output_var", "out_var", "var", "variable", "into")
+	case "http_client":
+		promote("output_variable", "output_var", "out_var", "var", "variable", "into")
+		promote("status_code_var", "status_into")
+	case "assert":
+		promote("input_variable", "var", "variable", "if_var")
+		promote("output_variable", "fail_var", "output_var", "out_var")
+	case "hdfs", "hadoop_job", "livy", "yarn_job":
+		promote("output_variable", "output_var", "out_var")
+	case "group", "if", "while":
+		promote("input_variable", "var", "if_var", "variable")
+	case "foreach", "loop", "file_save", "excel_write":
+		promote("input_variable", "var", "variable", "source")
+	default:
+		// Nodes supporting both input_variable and output_variable (sql, sql_bulk, script, kv, kv_bulk, xml_xpath, json_path, yaml_path, etc.)
+		promote("input_variable", "var", "variable", "if_var", "source")
+		promote("output_variable", "output_var", "out_var", "into")
+	}
 }
 
 // parseContainerInner extracts text content and child XML elements from inner XML.
@@ -199,7 +241,7 @@ func insertNodeTree(scriptID int64, section string, n rawXMLNode, parentNodeID *
 		return nil
 	}
 
-	attrs := extractAttrs(n.Attrs)
+	attrs := extractAttrs(tag, n.Attrs)
 
 	// Special handling for <if> conditional container
 	if tag == "if" {

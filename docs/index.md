@@ -141,7 +141,7 @@ All documentation in the `docs/` repository is organized below by topic.
 | :--- | :--- |
 | [**Database Connections & Pooling (`<database>`)**](database.md) | Configuring relational and KV drivers, connection pool tuning (`max_open_conns`, `max_idle_conns`, `workload`), and dialect rules. |
 | [**Database Connection Strings Reference**](database_connection_strings.md) | Copy-paste connection string templates for SQL Server (including Azure Entra ID `fedauth`), PostgreSQL, MySQL, Oracle, SQLite, and KV stores. |
-| [**SQL Execution (`<sql>`)**](sql.md) | Executing DDL, DML, and `SELECT` queries with intelligent statement classification (`isDMLQuery`), parameter binding, and `output_var`. |
+| [**SQL Execution (`<sql>`)**](sql.md) | Executing DDL, DML, and `SELECT` queries with intelligent statement classification (`isDMLQuery`), parameter binding, and `output_variable`. |
 | [**High-Speed Bulk ETL (`<sql_bulk>`)**](sql_bulk.md) | $O(1)$ constant-memory cross-database streaming replication, native SQL Server TDS `CopyIn` (`tablock`), and batch tuning. |
 | [**Comparing `<sql>` and `<sql_bulk>`**](sql_and_sql_bulk.md) | Architectural comparison and decision guide for choosing between standard `<sql>` execution and `<sql_bulk>` streaming. |
 | [**Database Transactions & Savepoints**](guides/DATABASE_TRANSACTIONS.md) | Atomic `<group transaction="true">` blocks, dialect-aware nested savepoints, parallel transaction isolation, and bulk copy caveats. |
@@ -155,12 +155,12 @@ All documentation in the `docs/` repository is organized below by topic.
 | Document | Description |
 | :--- | :--- |
 | [**Preflight Validation Gates (`<preflight>`)**](preflight.md) | Pre-execution environment checks, connectivity verification, and schema readiness assertions before `<flow>` begins. |
-| [**Sequential & Transactional Grouping (`<group>`)**](group.md) | Organizing steps into logical units with optional conditional execution (`if_var`/`if_equals`) and atomic transactions. |
+| [**Sequential & Transactional Grouping (`<group>`)**](group.md) | Organizing steps into logical units with optional conditional execution (`input_variable`/`if_equals`) and atomic transactions. |
 | [**Conditional Branching (`<if>`, `<then>`, `<else>`)**](if_then_else.md) | Dynamic branching using variable equality (`var`/`equals`) or expression evaluation (`condition`). |
 | [**Dataset Iteration (`<foreach>` / `<loop>`)**](foreach.md) | Row-by-row SQL cursor iteration in $O(1)$ streaming mode (`stream="true"`) or in-memory buffered mode with automatic column binding. |
 | [**Conditional Loops (`<while>`)**](while.md) | State-driven polling and pagination loops with `WHILE_INDEX` tracking and `max_iterations` safety guards. |
 | [**Concurrent Worker Pools (`<parallel>`)**](parallel.md) | Multi-threaded execution (`max_threads`) with isolated variable cloning, cooperative cancellation, and collision namespacing. |
-| [**Declarative Assertions (`<assert>`)**](assert.md) | Data quality gates with `halt` vs. `warn` policies, failure flag variables (`fail_var`), and nested `<on_failure>` recovery blocks. |
+| [**Declarative Assertions (`<assert>`)**](assert.md) | Data quality gates with `halt` vs. `warn` policies, failure flag variables (`output_variable`), and nested `<on_failure>` recovery blocks. |
 
 ---
 
@@ -270,8 +270,8 @@ go build -o crypto_tool.exe ./crypto_tool
     </databases>
 
     <preflight>
-        <sql id="ping_source" db="source_pg" output_var="SourceReady">SELECT 'OK';</sql>
-        <assert id="verify_source" var="SourceReady" equals="OK" message="Source PostgreSQL database is unreachable!" />
+        <sql id="ping_source" db="source_pg" output_variable="SourceReady">SELECT 'OK';</sql>
+        <assert id="verify_source" input_variable="SourceReady" equals="OK" message="Source PostgreSQL database is unreachable!" />
     </preflight>
 
     <flow>
@@ -282,7 +282,7 @@ go build -o crypto_tool.exe ./crypto_tool
                   target_table="dbo.StagingVIPOrders"
                   batch_size="10000"
                   tablock="true"
-                  output_var="RowsCopied">
+                  output_variable="RowsCopied">
             SELECT order_id, customer_id, order_date, total_amount
             FROM orders
             WHERE total_amount >= {{MinSpend}};

@@ -72,8 +72,8 @@ flowchart TD
 | `retry_interval`| `string` | No | `1s` | Delay between retry attempts (e.g. `500ms`, `2s`, `10s`). |
 | `condition` | `string` | No | — | Inline boolean expression evaluated before execution (e.g. `{{Env}} == 'prod'`, `{{TotalCount}} > 0`). |
 | `cond` | `string` | No | — | Alias for `condition`. |
-| `if_var` | `string` | No | — | Name of a pipeline variable to test for execution (e.g. `RunBatch`). Alias `var`. |
-| `var` | `string` | No | — | Alias for `if_var`. |
+| `input_variable` | `string` | No | — | Name of a pipeline variable to test for execution (e.g. `RunBatch`). Alias `input_variable`. |
+| `input_variable` | `string` | No | — | Alias for `input_variable`. |
 | `if_equals` | `string` | No | — | Expected variable value required for the group to execute. Aliases: `equals`, `if_val`, `val`, `value`. |
 | `equals` | `string` | No | — | Alias for `if_equals`. |
 | `if_val` | `string` | No | — | Alias for `if_equals`. |
@@ -166,9 +166,9 @@ flowchart LR
 
 Instead of requiring an explicit `<if><then>...</then></if>` construct, `<group>` supports direct conditional attributes:
 
-### 1. Simple Variable Equality Testing (`if_var` + `if_equals`)
+### 1. Simple Variable Equality Testing (`input_variable` + `if_equals`)
 ```xml
-<group id="RunProductionMigrations" if_var="Environment" if_equals="production">
+<group id="RunProductionMigrations" input_variable="Environment" if_equals="production">
     <sql db="app_db">ALTER TABLE users ADD COLUMN IF NOT EXISTS verified BOOLEAN DEFAULT FALSE;</sql>
 </group>
 ```
@@ -236,7 +236,7 @@ Demonstrates debiting one account, crediting another, and writing an audit trail
             </sql>
 
             <!-- Step 2: Ensure exactly 1 row was updated -->
-            <assert id="check_debit_applied" var="debit_sender.rows_affected" equals="1"
+            <assert id="check_debit_applied" input_variable="debit_sender.rows_affected" equals="1"
                     message="Insufficient funds or invalid sender account ID" on_failure="halt" />
 
             <!-- Step 3: Credit destination account -->
@@ -313,7 +313,7 @@ Demonstrates verifying an external API health check before running a group that 
 
     <flow>
         <!-- Probe upstream API -->
-        <http_client id="check_upstream" method="GET" url="https://api.partner.com/health" status_into="HttpStatus" />
+        <http_client id="check_upstream" method="GET" url="https://api.partner.com/health" status_code_var="HttpStatus" />
         
         <script id="eval_status" language="go">
             <![CDATA[
@@ -329,11 +329,11 @@ Demonstrates verifying an external API health check before running a group that 
 
         <!-- Conditional group with retry policy -->
         <group id="pull_partner_data"
-               if_var="ApiHealthy" if_equals="true"
+               input_variable="ApiHealthy" if_equals="true"
                on_error="retry" retry_count="3" retry_interval="4s"
                transaction="true" db="stage_db">
             
-            <http_client id="fetch_orders" method="GET" url="https://api.partner.com/v1/orders" into="OrdersJson" />
+            <http_client id="fetch_orders" method="GET" url="https://api.partner.com/v1/orders" output_variable="OrdersJson" />
             
             <sql id="stage_raw_orders" db="stage_db">
                 INSERT INTO staging_raw_orders (payload, received_at)
@@ -374,7 +374,7 @@ Demonstrates streaming active user subscriptions and applying billing renewals, 
                     WHERE user_id = {{user_id}} AND balance >= {{plan_cost}};
                 </sql>
 
-                <assert id="check_wallet_deducted" var="deduct_user_credits.rows_affected" equals="1"
+                <assert id="check_wallet_deducted" input_variable="deduct_user_credits.rows_affected" equals="1"
                         message="User {{user_id}} has insufficient credit balance" />
 
                 <sql id="advance_billing_cycle" db="billing_db">

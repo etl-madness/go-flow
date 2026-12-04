@@ -1805,57 +1805,63 @@ const IndexHTML = `
         }
 
         const FLOW_COMMON_ATTRIBUTES = [
-            'id', 'description', 'timeout', 'condition', 'cond', 'on_error', 'retry_count', 'retry_interval', 'disabled'
+            'id', 'description', 'timeout', 'condition', 'cond', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'
         ];
 
         const FLOW_NODE_ATTRIBUTES = {
-            'script': ['id', 'language', 'lang', 'output_var', 'output_variable', 'out_var', 'var', 'variable', 'timeout', 'description', 'condition', 'cond', 'on_error', 'retry_count', 'retry_interval', 'db'],
-            'sql': ['id', 'db', 'database', 'output_var', 'into', 'timeout', 'description', 'condition', 'cond', 'on_error', 'retry_count', 'retry_interval'],
-            'sql_bulk': ['id', 'db', 'database', 'target_table', 'table', 'target_db', 'target_database', 'batch_size', 'tablock', 'check_constraints', 'fire_triggers', 'keep_nulls', 'timeout', 'output_var', 'description', 'condition', 'cond', 'on_error', 'retry_count'],
-            'group': ['id', 'transaction', 'tx', 'db', 'database', 'timeout', 'on_error', 'retry_count', 'retry_interval', 'condition', 'cond', 'if_var', 'if_equals', 'var', 'equals', 'description'],
-            'foreach': ['id', 'db', 'database', 'var', 'variable', 'stream', 'buffer', 'mode', 'language', 'lang', 'timeout', 'description', 'condition', 'cond', 'on_error', 'retry_count'],
-            'loop': ['id', 'db', 'database', 'var', 'variable', 'stream', 'buffer', 'mode', 'language', 'lang', 'timeout', 'description', 'condition', 'cond', 'on_error', 'retry_count'],
-            'while': ['id', 'condition', 'cond', 'var', 'if_var', 'equals', 'val', 'value', 'if_val', 'if_equals', 'max_iterations', 'max_loops', 'timeout', 'description', 'on_error', 'retry_count'],
-            'parallel': ['id', 'max_threads', 'threads', 'concurrency', 'max_concurrency', 'timeout', 'description', 'on_error'],
-            'if': ['id', 'condition', 'cond', 'var', 'if_var', 'equals', 'val', 'value', 'if_val', 'if_equals', 'description'],
-            'http_client': ['id', 'url', 'method', 'headers', 'content_type', 'into', 'status_into', 'timeout', 'follow_redirects', 'tls_insecure_skip_verify', 'proxy', 'description', 'condition', 'cond', 'on_error', 'retry_count', 'retry_interval'],
-            'kv': ['id', 'db', 'op', 'bucket', 'key', 'value', 'into', 'output_var', 'var', 'timeout', 'description', 'condition', 'cond', 'on_error', 'retry_count'],
-            'kv_bulk': ['id', 'db', 'bucket', 'source', 'timeout', 'description', 'condition', 'cond', 'on_error', 'retry_count'],
-            'excel_read': ['id', 'file', 'path', 'sheet', 'header', 'output_var', 'into', 'timeout', 'description', 'condition', 'cond', 'on_error'],
-            'excel_write': ['id', 'file', 'path', 'sheet', 'db', 'database', 'var', 'timeout', 'description', 'condition', 'cond', 'on_error'],
-            'template': ['id', 'file', 'engine', 'var', 'into', 'output_var', 'mode', 'name', 'timeout', 'description', 'condition', 'cond'],
-            'template_html': ['id', 'file', 'engine', 'var', 'into', 'output_var', 'mode', 'name', 'timeout', 'description', 'condition', 'cond'],
-            'html_template': ['id', 'file', 'engine', 'var', 'into', 'output_var', 'mode', 'name', 'timeout', 'description', 'condition', 'cond'],
-            'file_read': ['id', 'path', 'file', 'filename', 'into', 'output_var', 'timeout', 'description', 'condition', 'cond', 'on_error'],
-            'file_save': ['id', 'path', 'file', 'source', 'var', 'mode', 'append', 'timeout', 'description', 'condition', 'cond', 'on_error'],
-            'json_path': ['id', 'source', 'var', 'query', 'jsonpath', 'path', 'into', 'output_var', 'mode', 'file', 'timeout', 'description', 'condition', 'cond'],
-            'yaml_path': ['id', 'source', 'var', 'query', 'path', 'yamlpath', 'into', 'output_var', 'mode', 'file', 'timeout', 'description', 'condition', 'cond'],
-            'xml_xpath': ['id', 'source', 'var', 'query', 'xpath', 'into', 'output_var', 'mode', 'file', 'timeout', 'description', 'condition', 'cond'],
-            'xml_path': ['id', 'source', 'var', 'query', 'xpath', 'into', 'output_var', 'mode', 'file', 'timeout', 'description', 'condition', 'cond'],
-            'assert': ['id', 'var', 'equals', 'value', 'condition', 'cond', 'message', 'on_failure', 'fail_var', 'fail_val', 'timeout', 'description'],
-            'database': ['name', 'driver', 'connection_string', 'workload', 'max_open_conns', 'max_idle_conns', 'conn_max_lifetime_seconds', 'description'],
+            'script': ['id', 'language', 'lang', 'file_path', 'file', 'path', 'input_variable', 'output_variable', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
+            'sql': ['id', 'db', 'database', 'input_variable', 'output_variable', 'timeout', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
+            'sql_bulk': ['id', 'db', 'database', 'target_table', 'target_db', 'target_database', 'batch_size', 'input_variable', 'output_variable', 'stage_store', 'stage_prefix', 'stage_format', 'tablock', 'check_constraints', 'fire_triggers', 'keep_nulls', 'timeout', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
+            'group': ['id', 'name', 'transaction', 'session', 'pin_connection', 'pin_conn', 'sticky', 'tx', 'db', 'database', 'timeout', 'condition', 'cond', 'input_variable', 'equals', 'val', 'value', 'if_val', 'if_equals', 'description'],
+            'foreach': ['id', 'db', 'database', 'input_variable', 'stream', 'buffer', 'mode', 'language', 'lang', 'description'],
+            'loop': ['id', 'db', 'database', 'input_variable', 'stream', 'buffer', 'mode', 'language', 'lang', 'description'],
+            'while': ['id', 'condition', 'cond', 'input_variable', 'equals', 'val', 'value', 'if_val', 'if_equals', 'max_iterations', 'max_loops', 'description'],
+            'parallel': ['max_threads', 'threads', 'concurrency', 'description'],
+            'lock': ['id', 'name', 'db', 'database', 'key', 'timeout', 'ttl', 'description'],
+            'if': ['id', 'condition', 'cond', 'input_variable', 'equals', 'val', 'value', 'if_val', 'if_equals', 'description'],
+            'http_client': ['id', 'uri', 'url', 'method', 'headers', 'content_type', 'data', 'output_variable', 'status_code_var', 'status_code_variable', 'status_var', 'status_variable', 'timeout', 'follow_redirects', 'max_redirects', 'cookie_jar', 'tls_insecure_skip_verify', 'proxy', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
+            'kv': ['id', 'db', 'database', 'op', 'operation', 'bucket', 'key', 'value', 'val', 'input_variable', 'output_variable', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
+            'kv_bulk': ['id', 'db', 'database', 'target_db', 'target_database', 'bucket', 'target_bucket', 'target_table', 'batch_size', 'input_variable', 'output_variable', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
+            'excel_read': ['id', 'file', 'sheet', 'header', 'output_variable', 'description'],
+            'excel_write': ['id', 'file', 'sheet', 'db', 'database', 'input_variable', 'description'],
+            'template': ['id', 'file', 'engine', 'output_variable', 'mode', 'name', 'description'],
+            'template_html': ['id', 'file', 'engine', 'output_variable', 'mode', 'name', 'description'],
+            'html_template': ['id', 'file', 'engine', 'output_variable', 'mode', 'name', 'description'],
+            'file_read': ['id', 'path', 'file', 'filename', 'output_variable', 'description'],
+            'file_save': ['id', 'path', 'file', 'filename', 'input_variable', 'append', 'description'],
+            'json_path': ['id', 'input_variable', 'path', 'jsonpath', 'output_variable', 'mode', 'file', 'description'],
+            'yaml_path': ['id', 'input_variable', 'path', 'yamlpath', 'output_variable', 'mode', 'file', 'description'],
+            'xml_xpath': ['id', 'input_variable', 'xpath', 'output_variable', 'mode', 'file', 'description'],
+            'xml_path': ['id', 'input_variable', 'xpath', 'output_variable', 'mode', 'file', 'description'],
+            'assert': ['id', 'input_variable', 'equals', 'value', 'operator', 'message', 'on_failure', 'output_variable', 'fail_val', 'description'],
+            'hdfs': ['id', 'db', 'database', 'store', 'op', 'operation', 'remote_path', 'path', 'dest_path', 'destination', 'to', 'local_path', 'local_file', 'file', 'overwrite', 'recursive', 'output_variable', 'timeout', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
+            'hadoop_job': ['id', 'engine', 'mode', 'url', 'uri', 'endpoint', 'auth', 'user', 'username', 'password', 'pass', 'spn', 'keytab', 'ccache', 'principal', 'realm', 'krb5_conf', 'tls_insecure_skip_verify', 'file', 'class_name', 'args', 'conf', 'queue', 'name', 'job_name', 'wait', 'poll_interval', 'timeout', 'output_variable', 'job_id_var', 'app_id_var', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
+            'livy': ['id', 'url', 'uri', 'endpoint', 'auth', 'user', 'username', 'password', 'pass', 'spn', 'keytab', 'ccache', 'principal', 'realm', 'krb5_conf', 'tls_insecure_skip_verify', 'file', 'class_name', 'args', 'conf', 'queue', 'name', 'job_name', 'wait', 'poll_interval', 'timeout', 'output_variable', 'job_id_var', 'app_id_var', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
+            'yarn_job': ['id', 'url', 'uri', 'endpoint', 'auth', 'user', 'username', 'password', 'pass', 'spn', 'keytab', 'ccache', 'principal', 'realm', 'krb5_conf', 'tls_insecure_skip_verify', 'queue', 'name', 'job_name', 'wait', 'poll_interval', 'timeout', 'output_variable', 'job_id_var', 'app_id_var', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
+            'database': ['name', 'driver', 'connection_string', 'workload', 'max_open_conns', 'max_idle_conns', 'conn_max_lifetime_seconds', 'conn_max_idle_time_seconds', 'description'],
             'variable': ['id', 'name', 'value', 'type', 'description'],
             'preflight': ['id', 'description']
         };
 
         const FLOW_ATTR_VALUE_PRESETS = {
-            'language': ['powershell', 'pwsh', 'shell', 'bash', 'cmd', 'go', 'git-bash', 'zsh', 'dotnet-script', 'csx'],
-            'lang': ['powershell', 'pwsh', 'shell', 'bash', 'cmd', 'go', 'git-bash', 'zsh', 'dotnet-script', 'csx'],
-            'op': ['get', 'put', 'delete', 'scan'],
-            'on_error': ['stop', 'continue', 'retry'],
-            'on_failure': ['halt', 'warn', 'continue'],
+            'language': ['powershell', 'pwsh', 'shell', 'bash', 'cmd', 'go', 'lua', 'git-bash', 'zsh', 'dotnet-script', 'csx'],
+            'lang': ['powershell', 'pwsh', 'shell', 'bash', 'cmd', 'go', 'lua', 'git-bash', 'zsh', 'dotnet-script', 'csx'],
+            'op': ['get', 'put', 'delete', 'scan', 'list', 'stat', 'mkdir', 'move'],
+            'on_failure': ['halt', 'warn', 'continue', 'set_var'],
+            'retry_backoff': ['exponential', 'linear', 'fixed'],
             'stream': ['true', 'false'],
             'buffer': ['true', 'false'],
+            'append': ['false', 'true'],
             'tablock': ['true', 'false'],
             'check_constraints': ['true', 'false'],
             'fire_triggers': ['true', 'false'],
             'keep_nulls': ['true', 'false'],
             'transaction': ['true', 'false'],
+            'session': ['true', 'false'],
             'tx': ['true', 'false'],
             'header': ['true', 'false'],
-            'disabled': ['true', 'false'],
-            'workload': ['oltp', 'bulk', 'analytics', 'batch'],
-            'mode': ['stream', 'buffer', 'overwrite', 'append'],
+            'workload': ['oltp', 'bulk', 'analytics', 'batch', 'hadoop', 'warehouse'],
+            'mode': ['stream', 'buffer', 'value', 'json', 'json_array', 'text', 'xml', 'yaml', 'summary'],
             'method': ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD'],
             'timeout': ['10s', '30s', '1m', '5m', '10m', '1h'],
             'retry_interval': ['1s', '2s', '5s', '10s', '30s'],
@@ -2116,11 +2122,11 @@ const IndexHTML = `
                 let labelExtra = '';
                 if (f.name === 'connection_string') {
                     labelExtra = '<button type="button" onclick="openDbDocsModal(getModalCurrentDriver())" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View documentation, connection string parameters, and real-world examples from database_connection_strings.md"><span>📖 Connection String Guide</span></button>';
-                } else if (f.name === 'url' && (meta.type === 'http_client' || meta.tag === 'http_client')) {
+                } else if ((f.name === 'uri' || f.name === 'url') && (meta.type === 'http_client' || meta.tag === 'http_client')) {
                     labelExtra = '<button type="button" onclick="openHttpDocsModal()" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View HTTP Client documentation, headers, and request examples from docs/http_client.md"><span>📖 HTTP Client Guide</span></button>';
                 } else if (f.name === 'headers' && (meta.type === 'http_client' || meta.tag === 'http_client')) {
                     labelExtra = '<button type="button" onclick="openHttpDocsModal(\'headers\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View HTTP request headers and authentication reference"><span>Header Reference ↗</span></button>';
-                } else if ((f.name === 'condition' || f.name === 'var') && meta.type === 'assert') {
+                } else if ((f.name === 'operator' || f.name === 'input_variable') && meta.type === 'assert') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'assert\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View assertion syntax and condition rules from docs/assert.md"><span>📖 Assertion Guide</span></button>';
                 } else if ((f.name === 'path' || f.name === 'file') && meta.type === 'file_read') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'file_read\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View file read documentation from docs/file_read.md"><span>📖 File Read Guide</span></button>';
@@ -2130,37 +2136,37 @@ const IndexHTML = `
                     labelExtra = '<button type="button" onclick="openDocModal(\'excel_read\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View Excel read documentation from docs/excel_read.md"><span>📖 Excel Read Guide</span></button>';
                 } else if ((f.name === 'file' || f.name === 'sheet') && meta.type === 'excel_write') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'excel_write\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View Excel write documentation from docs/excel_write.md"><span>📖 Excel Write Guide</span></button>';
-                } else if ((f.name === 'query' || f.name === 'source') && meta.type === 'json_path') {
+                } else if ((f.name === 'path' || f.name === 'input_variable') && meta.type === 'json_path') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'json_path\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View JSONPath documentation from docs/json_path.md"><span>📖 JSONPath Guide</span></button>';
-                } else if ((f.name === 'query' || f.name === 'source') && meta.type === 'yaml_path') {
+                } else if ((f.name === 'path' || f.name === 'input_variable') && meta.type === 'yaml_path') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'yaml_path\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View YAMLPath documentation from docs/yaml_path.md"><span>📖 YAMLPath Guide</span></button>';
-                } else if ((f.name === 'query' || f.name === 'source') && (meta.type === 'xml_xpath' || meta.type === 'xml_path')) {
+                } else if ((f.name === 'xpath' || f.name === 'input_variable') && (meta.type === 'xml_xpath' || meta.type === 'xml_path')) {
                     labelExtra = '<button type="button" onclick="openDocModal(\'xml_xpath\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View XML XPath documentation from docs/xml_path.md"><span>📖 XPath Guide</span></button>';
-                } else if ((f.name === 'language' || f.name === 'output_var' || f.name === 'var') && meta.type === 'script') {
+                } else if ((f.name === 'language' || f.name === 'output_variable' || f.name === 'input_variable') && meta.type === 'script') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'script\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View script engines, Go interpreter, and runtime examples from docs/script.md"><span>📜 Script Guide</span></button>';
                 } else if ((f.name === 'op' || f.name === 'bucket' || f.name === 'key' || f.name === 'db' || f.name === 'value') && (meta.type === 'kv' || meta.type === 'kv_bulk')) {
                     labelExtra = '<button type="button" onclick="openDocModal(\'kv\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View Key-Value store operations, drivers, and examples from docs/kv.md"><span>🗄️ KV Guide</span></button>';
-                } else if ((f.name === 'db' || f.name === 'output_var' || f.name === 'into') && meta.type === 'sql') {
+                } else if ((f.name === 'db' || f.name === 'output_variable' || f.name === 'input_variable') && meta.type === 'sql') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'sql\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View SQL query syntax, transactions, and intelligent detection from docs/sql.md"><span>⚡ SQL Guide</span></button>';
                 } else if ((f.name === 'target_table' || f.name === 'batch_size' || f.name === 'tablock' || f.name === 'db') && meta.type === 'sql_bulk') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'sql_bulk\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View bulk streaming replication and high-performance tuning from docs/sql_bulk.md"><span>🚀 SQL Bulk Guide</span></button>';
-                } else if ((f.name === 'into' || f.name === 'file' || f.name === 'output_var') && meta.type === 'template') {
+                } else if ((f.name === 'output_variable' || f.name === 'file') && meta.type === 'template') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'template\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View Go text/template syntax, variables, and examples from docs/template.md"><span>📄 Template Guide</span></button>';
-                } else if ((f.name === 'into' || f.name === 'file' || f.name === 'output_var') && (meta.type === 'template_html' || meta.type === 'html_template')) {
+                } else if ((f.name === 'output_variable' || f.name === 'file') && (meta.type === 'template_html' || meta.type === 'html_template')) {
                     labelExtra = '<button type="button" onclick="openDocModal(\'template_html\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View context-aware HTML template guide and XSS protection from docs/template_html.md"><span>🌐 HTML Template Guide</span></button>';
                 } else if ((f.name === 'name' || f.name === 'type' || f.name === 'value') && (meta.type === 'variable' || meta.type === 'variables')) {
                     labelExtra = '<button type="button" onclick="openDocModal(\'variable\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View variable declaration, type conversion, and interpolation guide from docs/variable.md"><span>📦 Variable Guide</span></button>';
-                } else if ((f.name === 'transaction' || f.name === 'tx' || f.name === 'db' || f.name === 'on_error' || f.name === 'condition' || f.name === 'if_var') && meta.type === 'group') {
+                } else if ((f.name === 'transaction' || f.name === 'session' || f.name === 'tx' || f.name === 'db' || f.name === 'condition' || f.name === 'input_variable') && meta.type === 'group') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'group\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View execution group, transaction boundaries, and savepoint reference from docs/group.md"><span>📦 Group Guide</span></button>';
                 } else if ((f.name === 'id' || f.name === 'description') && meta.type === 'preflight') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'preflight\')" class="text-[11px] text-amber-400 hover:text-amber-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View preflight setup, validation gates, and execution options from docs/preflight.md"><span>🛫 Preflight Guide</span></button>';
-                } else if ((f.name === 'db' || f.name === 'stream' || f.name === 'buffer' || f.name === 'mode' || f.name === 'var' || f.name === 'language' || f.name === 'on_error' || f.name === 'condition') && (meta.type === 'foreach' || meta.type === 'loop')) {
+                } else if ((f.name === 'db' || f.name === 'stream' || f.name === 'buffer' || f.name === 'mode' || f.name === 'input_variable' || f.name === 'language') && (meta.type === 'foreach' || meta.type === 'loop')) {
                     labelExtra = '<button type="button" onclick="openDocModal(\'foreach\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View foreach cursor streaming, buffering, and variable mapping from docs/foreach.md"><span>🔁 Foreach Guide</span></button>';
-                } else if ((f.name === 'condition' || f.name === 'var' || f.name === 'equals' || f.name === 'max_iterations' || f.name === 'timeout' || f.name === 'on_error') && meta.type === 'while') {
+                } else if ((f.name === 'condition' || f.name === 'input_variable' || f.name === 'equals' || f.name === 'max_iterations') && meta.type === 'while') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'while\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View while loop polling, iteration limits, and WHILE_INDEX from docs/while.md"><span>🔄 While Guide</span></button>';
-                } else if ((f.name === 'max_threads' || f.name === 'threads' || f.name === 'concurrency' || f.name === 'timeout' || f.name === 'on_error') && meta.type === 'parallel') {
+                } else if ((f.name === 'max_threads' || f.name === 'threads' || f.name === 'concurrency') && meta.type === 'parallel') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'parallel\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View parallel execution, worker thread pool, and join barrier from docs/parallel.md"><span>⚡ Parallel Guide</span></button>';
-                } else if ((f.name === 'condition' || f.name === 'var' || f.name === 'equals' || f.name === 'id') && meta.type === 'if') {
+                } else if ((f.name === 'condition' || f.name === 'input_variable' || f.name === 'equals' || f.name === 'id') && meta.type === 'if') {
                     labelExtra = '<button type="button" onclick="openDocModal(\'if\')" class="text-[11px] text-amber-400 hover:text-amber-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View conditional branching, then/else execution, and predicates from docs/if_then_else.md"><span>🔀 If Guide</span></button>';
                 }
                 div.innerHTML = '<div class="flex justify-between items-center"><label for="' + (f.name === 'db' ? 'db-input-' + f.name : 'attr_' + f.name) + '" class="text-xs font-medium text-slate-300">' + f.label + (f.mandatory ? ' <span class="text-red-400">*</span>' : '') + '</label><div class="flex items-center space-x-2">' + labelExtra + '<span class="text-[10px] text-slate-500">' + (f.description || '') + '</span></div></div>' + inputHtml;
@@ -3797,9 +3803,10 @@ const IndexHTML = `
             }
             const nodeModal = document.getElementById('node-modal');
             if (nodeModal && !nodeModal.classList.contains('hidden')) {
-                // If it's a URL and we're editing http_client, set attr_url
+                // If it's a URL and we're editing http_client, set attr_uri or attr_url
                 if (text.startsWith('http://') || text.startsWith('https://')) {
-                    const urlInput = document.querySelector('#modal-fields-container input[name="attr_url"]');
+                    const urlInput = document.querySelector('#modal-fields-container input[name="attr_uri"]') ||
+                                     document.querySelector('#modal-fields-container input[name="attr_url"]');
                     if (urlInput) {
                         urlInput.value = text;
                         closeHttpDocsModal();
@@ -3808,15 +3815,16 @@ const IndexHTML = `
                 }
                 // If it's an XML snippet for http_client
                 if (text.startsWith('<http_client') || text.includes('<http_client')) {
-                    const urlMatch = text.match(/url="([^"]+)"/);
+                    const urlMatch = text.match(/\b(?:uri|url)="([^"]+)"/);
                     const methodMatch = text.match(/method="([^"]+)"/);
                     const headersMatch = text.match(/headers="([^"]+)"/);
-                    const intoMatch = text.match(/(?:into|output_var)="([^"]+)"/);
-                    const statusMatch = text.match(/(?:status_into|status_code_var)="([^"]+)"/);
+                    const intoMatch = text.match(/\b(?:output_variable|output_var|into)="([^"]+)"/);
+                    const statusMatch = text.match(/\b(?:status_code_var|status_code_variable|status_var|status_variable|status_into)="([^"]+)"/);
                     const timeoutMatch = text.match(/timeout="([^"]+)"/);
 
                     if (urlMatch) {
-                        const urlInput = document.querySelector('#modal-fields-container input[name="attr_url"]');
+                        const urlInput = document.querySelector('#modal-fields-container input[name="attr_uri"]') ||
+                                         document.querySelector('#modal-fields-container input[name="attr_url"]');
                         if (urlInput) urlInput.value = urlMatch[1];
                     }
                     if (methodMatch) {
@@ -3828,11 +3836,13 @@ const IndexHTML = `
                         if (headersInput) headersInput.value = headersMatch[1];
                     }
                     if (intoMatch) {
-                        const intoInput = document.querySelector('#modal-fields-container input[name="attr_into"]');
+                        const intoInput = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                          document.querySelector('#modal-fields-container input[name="attr_into"]');
                         if (intoInput) intoInput.value = intoMatch[1];
                     }
                     if (statusMatch) {
-                        const statusInput = document.querySelector('#modal-fields-container input[name="attr_status_into"]');
+                        const statusInput = document.querySelector('#modal-fields-container input[name="attr_status_code_var"]') ||
+                                            document.querySelector('#modal-fields-container input[name="attr_status_into"]');
                         if (statusInput) statusInput.value = statusMatch[1];
                     }
                     if (timeoutMatch) {
@@ -3853,12 +3863,12 @@ const IndexHTML = `
                 }
                 // If it's an XML snippet for assert
                 if (text.startsWith('<assert') || text.includes('<assert')) {
-                    const varMatch = text.match(/\bvar="([^"]+)"/);
+                    const varMatch = text.match(/\b(?:input_variable|var)="([^"]+)"/);
                     const equalsMatch = text.match(/\b(?:equals|value)="([^"]+)"/);
-                    const condMatch = text.match(/\b(?:condition|cond)="([^"]+)"/);
+                    const opMatch = text.match(/\boperator="([^"]+)"/);
                     const msgMatch = text.match(/\bmessage="([^"]+)"/);
                     const failMatch = text.match(/\bon_failure="([^"]+)"/);
-                    const failVarMatch = text.match(/\bfail_var="([^"]+)"/);
+                    const failVarMatch = text.match(/\b(?:output_variable|fail_var)="([^"]+)"/);
                     const failValMatch = text.match(/\bfail_val="([^"]+)"/);
                     const idMatch = text.match(/\bid="([^"]+)"/);
 
@@ -3867,7 +3877,8 @@ const IndexHTML = `
                         if (el && !el.value) el.value = idMatch[1];
                     }
                     if (varMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_var"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_var"]');
                         if (el) el.value = varMatch[1];
                     }
                     if (equalsMatch) {
@@ -3875,10 +3886,10 @@ const IndexHTML = `
                                    document.querySelector('#modal-fields-container input[name="attr_value"]');
                         if (el) el.value = equalsMatch[1];
                     }
-                    if (condMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_condition"]') ||
-                                   document.querySelector('#modal-fields-container input[name="attr_cond"]');
-                        if (el) el.value = condMatch[1];
+                    if (opMatch) {
+                        const el = document.querySelector('#modal-fields-container select[name="attr_operator"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_operator"]');
+                        if (el) el.value = opMatch[1];
                     }
                     if (msgMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_message"]');
@@ -3889,7 +3900,8 @@ const IndexHTML = `
                         if (el) el.value = failMatch[1];
                     }
                     if (failVarMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_fail_var"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_fail_var"]');
                         if (el) el.value = failVarMatch[1];
                     }
                     if (failValMatch) {
@@ -3902,7 +3914,7 @@ const IndexHTML = `
                 // If it's an XML snippet for file_read
                 if (text.startsWith('<file_read') || text.includes('<file_read')) {
                     const pathMatch = text.match(/\b(?:path|file|filename)="([^"]+)"/);
-                    const intoMatch = text.match(/\b(?:into|output_var|var)="([^"]+)"/);
+                    const intoMatch = text.match(/\b(?:output_variable|into|output_var|var)="([^"]+)"/);
                     const idMatch = text.match(/\bid="([^"]+)"/);
                     if (idMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_id"]');
@@ -3914,7 +3926,8 @@ const IndexHTML = `
                         if (el) el.value = pathMatch[1];
                     }
                     if (intoMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_into"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_into"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_output_var"]');
                         if (el) el.value = intoMatch[1];
                     }
@@ -3924,8 +3937,8 @@ const IndexHTML = `
                 // If it's an XML snippet for file_save
                 if (text.startsWith('<file_save') || text.includes('<file_save')) {
                     const pathMatch = text.match(/\b(?:path|file)="([^"]+)"/);
-                    const srcMatch = text.match(/\b(?:source|var)="([^"]+)"/);
-                    const modeMatch = text.match(/\b(?:mode|append)="([^"]+)"/);
+                    const srcMatch = text.match(/\b(?:input_variable|source|var)="([^"]+)"/);
+                    const appendMatch = text.match(/\bappend="([^"]+)"/);
                     const idMatch = text.match(/\bid="([^"]+)"/);
                     if (idMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_id"]');
@@ -3937,13 +3950,14 @@ const IndexHTML = `
                         if (el) el.value = pathMatch[1];
                     }
                     if (srcMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_source"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_source"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_var"]');
                         if (el) el.value = srcMatch[1];
                     }
-                    if (modeMatch) {
-                        const el = document.querySelector('#modal-fields-container select[name="attr_mode"]');
-                        if (el) el.value = modeMatch[1];
+                    if (appendMatch) {
+                        const el = document.querySelector('#modal-fields-container select[name="attr_append"]');
+                        if (el) el.value = appendMatch[1];
                     }
                     const bodyMatch = text.match(/>([^<]+)<\/file_save>/);
                     if (bodyMatch) {
@@ -3962,7 +3976,7 @@ const IndexHTML = `
                     const fileMatch = text.match(/\b(?:file|path)="([^"]+)"/);
                     const sheetMatch = text.match(/\bsheet="([^"]+)"/);
                     const headerMatch = text.match(/\bheader="([^"]+)"/);
-                    const outMatch = text.match(/\b(?:output_var|into)="([^"]+)"/);
+                    const outMatch = text.match(/\b(?:output_variable|output_var|into)="([^"]+)"/);
                     const idMatch = text.match(/\bid="([^"]+)"/);
                     if (idMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_id"]');
@@ -3982,7 +3996,8 @@ const IndexHTML = `
                         if (el) el.value = headerMatch[1];
                     }
                     if (outMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_output_var"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_output_var"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_into"]');
                         if (el) el.value = outMatch[1];
                     }
@@ -3994,7 +4009,7 @@ const IndexHTML = `
                     const fileMatch = text.match(/\b(?:file|path)="([^"]+)"/);
                     const sheetMatch = text.match(/\bsheet="([^"]+)"/);
                     const dbMatch = text.match(/\bdb="([^"]+)"/);
-                    const varMatch = text.match(/\bvar="([^"]+)"/);
+                    const varMatch = text.match(/\b(?:input_variable|var)="([^"]+)"/);
                     const idMatch = text.match(/\bid="([^"]+)"/);
                     if (idMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_id"]');
@@ -4016,7 +4031,8 @@ const IndexHTML = `
                         if (dbSelect) dbSelect.value = dbMatch[1];
                     }
                     if (varMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_var"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_var"]');
                         if (el) el.value = varMatch[1];
                     }
                     const bodyMatch = text.match(/>([^<]+)<\/excel_write>/);
@@ -4033,9 +4049,9 @@ const IndexHTML = `
                 }
                 // If it's an XML snippet for json_path
                 if (text.startsWith('<json_path') || text.includes('<json_path')) {
-                    const srcMatch = text.match(/\b(?:source|var)="([^"]+)"/);
-                    const qMatch = text.match(/\b(?:query|jsonpath|path)="([^"]+)"/);
-                    const intoMatch = text.match(/\b(?:into|output_var)="([^"]+)"/);
+                    const srcMatch = text.match(/\b(?:input_variable|source|var)="([^"]+)"/);
+                    const qMatch = text.match(/\b(?:path|jsonpath|query)="([^"]+)"/);
+                    const intoMatch = text.match(/\b(?:output_variable|into|output_var)="([^"]+)"/);
                     const modeMatch = text.match(/\bmode="([^"]+)"/);
                     const fileMatch = text.match(/\bfile="([^"]+)"/);
                     const idMatch = text.match(/\bid="([^"]+)"/);
@@ -4044,17 +4060,20 @@ const IndexHTML = `
                         if (el && !el.value) el.value = idMatch[1];
                     }
                     if (srcMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_source"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_source"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_var"]');
                         if (el) el.value = srcMatch[1];
                     }
                     if (qMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_query"]') ||
-                                   document.querySelector('#modal-fields-container input[name="attr_jsonpath"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_path"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_jsonpath"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_query"]');
                         if (el) el.value = qMatch[1];
                     }
                     if (intoMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_into"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_into"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_output_var"]');
                         if (el) el.value = intoMatch[1];
                     }
@@ -4071,9 +4090,9 @@ const IndexHTML = `
                 }
                 // If it's an XML snippet for yaml_path
                 if (text.startsWith('<yaml_path') || text.includes('<yaml_path')) {
-                    const srcMatch = text.match(/\b(?:source|var)="([^"]+)"/);
-                    const qMatch = text.match(/\b(?:query|path|yamlpath)="([^"]+)"/);
-                    const intoMatch = text.match(/\b(?:into|output_var)="([^"]+)"/);
+                    const srcMatch = text.match(/\b(?:input_variable|source|var)="([^"]+)"/);
+                    const qMatch = text.match(/\b(?:path|yamlpath|query)="([^"]+)"/);
+                    const intoMatch = text.match(/\b(?:output_variable|into|output_var)="([^"]+)"/);
                     const modeMatch = text.match(/\bmode="([^"]+)"/);
                     const fileMatch = text.match(/\bfile="([^"]+)"/);
                     const idMatch = text.match(/\bid="([^"]+)"/);
@@ -4082,17 +4101,19 @@ const IndexHTML = `
                         if (el && !el.value) el.value = idMatch[1];
                     }
                     if (srcMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_source"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_source"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_var"]');
                         if (el) el.value = srcMatch[1];
                     }
                     if (qMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_query"]') ||
-                                   document.querySelector('#modal-fields-container input[name="attr_path"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_path"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_query"]');
                         if (el) el.value = qMatch[1];
                     }
                     if (intoMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_into"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_into"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_output_var"]');
                         if (el) el.value = intoMatch[1];
                     }
@@ -4109,9 +4130,9 @@ const IndexHTML = `
                 }
                 // If it's an XML snippet for xml_xpath / xml_path
                 if (text.startsWith('<xml_xpath') || text.includes('<xml_xpath') || text.startsWith('<xml_path') || text.includes('<xml_path')) {
-                    const srcMatch = text.match(/\b(?:source|var)="([^"]+)"/);
-                    const qMatch = text.match(/\b(?:query|xpath)="([^"]+)"/);
-                    const intoMatch = text.match(/\b(?:into|output_var)="([^"]+)"/);
+                    const srcMatch = text.match(/\b(?:input_variable|source|var)="([^"]+)"/);
+                    const qMatch = text.match(/\b(?:xpath|query)="([^"]+)"/);
+                    const intoMatch = text.match(/\b(?:output_variable|into|output_var)="([^"]+)"/);
                     const modeMatch = text.match(/\bmode="([^"]+)"/);
                     const fileMatch = text.match(/\bfile="([^"]+)"/);
                     const idMatch = text.match(/\bid="([^"]+)"/);
@@ -4120,17 +4141,19 @@ const IndexHTML = `
                         if (el && !el.value) el.value = idMatch[1];
                     }
                     if (srcMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_source"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_source"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_var"]');
                         if (el) el.value = srcMatch[1];
                     }
                     if (qMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_query"]') ||
-                                   document.querySelector('#modal-fields-container input[name="attr_xpath"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_xpath"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_query"]');
                         if (el) el.value = qMatch[1];
                     }
                     if (intoMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_into"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_into"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_output_var"]');
                         if (el) el.value = intoMatch[1];
                     }
@@ -4148,12 +4171,10 @@ const IndexHTML = `
                 // If it's an XML snippet for script
                 if (text.startsWith('<script') || text.includes('<script')) {
                     const langMatch = text.match(/\b(?:language|lang)="([^"]+)"/);
-                    const outMatch = text.match(/\b(?:output_var|output_variable|out_var)="([^"]+)"/);
-                    const varMatch = text.match(/\b(?:var|variable)="([^"]+)"/);
-                    const timeoutMatch = text.match(/\btimeout="([^"]+)"/);
+                    const outMatch = text.match(/\b(?:output_variable|output_var|out_var)="([^"]+)"/);
+                    const varMatch = text.match(/\b(?:input_variable|var|variable)="([^"]+)"/);
+                    const fileMatch = text.match(/\b(?:file_path|file|path)="([^"]+)"/);
                     const descMatch = text.match(/\bdescription="([^"]+)"/);
-                    const errMatch = text.match(/\bon_error="([^"]+)"/);
-                    const dbMatch = text.match(/\bdb="([^"]+)"/);
                     const idMatch = text.match(/\bid="([^"]+)"/);
                     const bodyMatch = text.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i);
                     if (idMatch) {
@@ -4166,28 +4187,22 @@ const IndexHTML = `
                         if (el) el.value = langMatch[1];
                     }
                     if (outMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_output_var"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_output_var"]');
                         if (el) el.value = outMatch[1];
                     }
                     if (varMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_var"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_var"]');
                         if (el) el.value = varMatch[1];
                     }
-                    if (timeoutMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_timeout"]');
-                        if (el) el.value = timeoutMatch[1];
+                    if (fileMatch) {
+                        const el = document.querySelector('#modal-fields-container input[name="attr_file_path"]');
+                        if (el) el.value = fileMatch[1];
                     }
                     if (descMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_description"]');
                         if (el) el.value = descMatch[1];
-                    }
-                    if (errMatch) {
-                        const el = document.querySelector('#modal-fields-container select[name="attr_on_error"]');
-                        if (el) el.value = errMatch[1];
-                    }
-                    if (dbMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_db"]');
-                        if (el) el.value = dbMatch[1];
                     }
                     if (bodyMatch && bodyMatch[1].trim()) {
                         const contentBox = document.getElementById('modal-content-container');
@@ -4207,9 +4222,8 @@ const IndexHTML = `
                     const bktMatch = text.match(/\bbucket="([^"]+)"/);
                     const keyMatch = text.match(/\bkey="([^"]+)"/);
                     const valMatch = text.match(/\bvalue="([^"]+)"/);
-                    const intoMatch = text.match(/\b(?:into|output_var)="([^"]+)"/);
-                    const varMatch = text.match(/\b(?:var|variable)="([^"]+)"/);
-                    const timeoutMatch = text.match(/\btimeout="([^"]+)"/);
+                    const intoMatch = text.match(/\b(?:output_variable|into|output_var)="([^"]+)"/);
+                    const varMatch = text.match(/\b(?:input_variable|var|variable)="([^"]+)"/);
                     const descMatch = text.match(/\bdescription="([^"]+)"/);
                     const idMatch = text.match(/\bid="([^"]+)"/);
                     const bodyMatch = text.match(/<kv\b[^>]*>([\s\S]*?)<\/kv>/i);
@@ -4238,17 +4252,15 @@ const IndexHTML = `
                         if (el) el.value = valMatch[1];
                     }
                     if (intoMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_into"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_into"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_output_var"]');
                         if (el) el.value = intoMatch[1];
                     }
                     if (varMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_var"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_var"]');
                         if (el) el.value = varMatch[1];
-                    }
-                    if (timeoutMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_timeout"]');
-                        if (el) el.value = timeoutMatch[1];
                     }
                     if (descMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_description"]');
@@ -4277,10 +4289,9 @@ const IndexHTML = `
                     const trigMatch = text.match(/\bfire_triggers="([^"]+)"/);
                     const nullsMatch = text.match(/\bkeep_nulls="([^"]+)"/);
                     const timeoutMatch = text.match(/\btimeout="([^"]+)"/);
-                    const outMatch = text.match(/\b(?:output_var|var)="([^"]+)"/);
+                    const inMatch = text.match(/\binput_variable="([^"]+)"/);
+                    const outMatch = text.match(/\b(?:output_variable|output_var|out_var)="([^"]+)"/);
                     const descMatch = text.match(/\bdescription="([^"]+)"/);
-                    const errMatch = text.match(/\bon_error="([^"]+)"/);
-                    const retryMatch = text.match(/\bretry_count="([^"]+)"/);
                     const bodyMatch = text.match(/<sql_bulk\b[^>]*>([\s\S]*?)<\/sql_bulk>/i);
 
                     if (idMatch) {
@@ -4327,21 +4338,18 @@ const IndexHTML = `
                         const el = document.querySelector('#modal-fields-container input[name="attr_timeout"]');
                         if (el) el.value = timeoutMatch[1];
                     }
+                    if (inMatch) {
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]');
+                        if (el) el.value = inMatch[1];
+                    }
                     if (outMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_output_var"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_output_var"]');
                         if (el) el.value = outMatch[1];
                     }
                     if (descMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_description"]');
                         if (el) el.value = descMatch[1];
-                    }
-                    if (errMatch) {
-                        const el = document.querySelector('#modal-fields-container select[name="attr_on_error"]');
-                        if (el) el.value = errMatch[1];
-                    }
-                    if (retryMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_retry_count"]');
-                        if (el) el.value = retryMatch[1];
                     }
                     if (bodyMatch && bodyMatch[1].trim()) {
                         let body = bodyMatch[1].trim();
@@ -4362,12 +4370,10 @@ const IndexHTML = `
                 if (text.startsWith('<sql') || text.includes('<sql')) {
                     const idMatch = text.match(/\bid="([^"]+)"/);
                     const dbMatch = text.match(/\b(?:db|database)="([^"]+)"/);
-                    const outMatch = text.match(/\b(?:output_var|var|into)="([^"]+)"/);
+                    const inMatch = text.match(/\binput_variable="([^"]+)"/);
+                    const outMatch = text.match(/\b(?:output_variable|output_var|into)="([^"]+)"/);
                     const timeoutMatch = text.match(/\btimeout="([^"]+)"/);
                     const descMatch = text.match(/\bdescription="([^"]+)"/);
-                    const errMatch = text.match(/\bon_error="([^"]+)"/);
-                    const retryMatch = text.match(/\bretry_count="([^"]+)"/);
-                    const intervalMatch = text.match(/\bretry_interval="([^"]+)"/);
                     const bodyMatch = text.match(/<sql\b[^>]*>([\s\S]*?)<\/sql>/i);
 
                     if (idMatch) {
@@ -4378,8 +4384,13 @@ const IndexHTML = `
                         const el = document.querySelector('#modal-fields-container input[name="attr_db"]');
                         if (el) el.value = dbMatch[1];
                     }
+                    if (inMatch) {
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]');
+                        if (el) el.value = inMatch[1];
+                    }
                     if (outMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_output_var"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_output_var"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_into"]');
                         if (el) el.value = outMatch[1];
                     }
@@ -4390,18 +4401,6 @@ const IndexHTML = `
                     if (descMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_description"]');
                         if (el) el.value = descMatch[1];
-                    }
-                    if (errMatch) {
-                        const el = document.querySelector('#modal-fields-container select[name="attr_on_error"]');
-                        if (el) el.value = errMatch[1];
-                    }
-                    if (retryMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_retry_count"]');
-                        if (el) el.value = retryMatch[1];
-                    }
-                    if (intervalMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_retry_interval"]');
-                        if (el) el.value = intervalMatch[1];
                     }
                     if (bodyMatch && bodyMatch[1].trim()) {
                         let body = bodyMatch[1].trim();
@@ -4421,10 +4420,9 @@ const IndexHTML = `
                 // If it's an XML snippet for template_html or html_template
                 if (text.startsWith('<template_html') || text.includes('<template_html') || text.startsWith('<html_template') || text.includes('<html_template')) {
                     const idMatch = text.match(/\bid="([^"]+)"/);
-                    const intoMatch = text.match(/\b(?:into|output_var|var)="([^"]+)"/);
+                    const intoMatch = text.match(/\b(?:output_variable|into|output_var|var)="([^"]+)"/);
                     const fileMatch = text.match(/\b(?:file|path)="([^"]+)"/);
                     const nameMatch = text.match(/\bname="([^"]+)"/);
-                    const timeoutMatch = text.match(/\btimeout="([^"]+)"/);
                     const descMatch = text.match(/\bdescription="([^"]+)"/);
                     const bodyMatch = text.match(/<(?:template_html|html_template)\b[^>]*>([\s\S]*?)<\/(?:template_html|html_template)>/i);
 
@@ -4433,7 +4431,8 @@ const IndexHTML = `
                         if (el && !el.value) el.value = idMatch[1];
                     }
                     if (intoMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_into"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_into"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_output_var"]');
                         if (el) el.value = intoMatch[1];
                     }
@@ -4444,10 +4443,6 @@ const IndexHTML = `
                     if (nameMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_name"]');
                         if (el) el.value = nameMatch[1];
-                    }
-                    if (timeoutMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_timeout"]');
-                        if (el) el.value = timeoutMatch[1];
                     }
                     if (descMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_description"]');
@@ -4471,10 +4466,9 @@ const IndexHTML = `
                 // If it's an XML snippet for template
                 if (text.startsWith('<template') || text.includes('<template')) {
                     const idMatch = text.match(/\bid="([^"]+)"/);
-                    const intoMatch = text.match(/\b(?:into|output_var|var)="([^"]+)"/);
+                    const intoMatch = text.match(/\b(?:output_variable|into|output_var|var)="([^"]+)"/);
                     const fileMatch = text.match(/\b(?:file|path)="([^"]+)"/);
                     const nameMatch = text.match(/\bname="([^"]+)"/);
-                    const timeoutMatch = text.match(/\btimeout="([^"]+)"/);
                     const descMatch = text.match(/\bdescription="([^"]+)"/);
                     const bodyMatch = text.match(/<template\b[^>]*>([\s\S]*?)<\/template>/i);
 
@@ -4483,7 +4477,8 @@ const IndexHTML = `
                         if (el && !el.value) el.value = idMatch[1];
                     }
                     if (intoMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_into"]') ||
+                        const el = document.querySelector('#modal-fields-container input[name="attr_output_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_into"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_output_var"]');
                         if (el) el.value = intoMatch[1];
                     }
@@ -4494,10 +4489,6 @@ const IndexHTML = `
                     if (nameMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_name"]');
                         if (el) el.value = nameMatch[1];
-                    }
-                    if (timeoutMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_timeout"]');
-                        if (el) el.value = timeoutMatch[1];
                     }
                     if (descMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_description"]');
@@ -4556,12 +4547,9 @@ const IndexHTML = `
                     const txMatch = text.match(/\b(?:transaction|tx)="([^"]+)"/);
                     const dbMatch = text.match(/\b(?:db|database)="([^"]+)"/);
                     const timeoutMatch = text.match(/\btimeout="([^"]+)"/);
-                    const onErrorMatch = text.match(/\bon_error="([^"]+)"/);
-                    const retryCountMatch = text.match(/\bretry_count="([^"]+)"/);
-                    const retryIntMatch = text.match(/\bretry_interval="([^"]+)"/);
                     const condMatch = text.match(/\b(?:condition|cond)="([^"]+)"/);
-                    const ifVarMatch = text.match(/\b(?:if_var|var)="([^"]+)"/);
-                    const ifEqMatch = text.match(/\b(?:if_equals|equals|if_val|val|value)="([^"]+)"/);
+                    const ifVarMatch = text.match(/\b(?:input_variable|if_var|var)="([^"]+)"/);
+                    const ifEqMatch = text.match(/\b(?:equals|if_equals|if_val|val|value)="([^"]+)"/);
                     const descMatch = text.match(/\bdescription="([^"]+)"/);
 
                     if (idMatch) {
@@ -4581,29 +4569,18 @@ const IndexHTML = `
                         const el = document.querySelector('#modal-fields-container input[name="attr_timeout"]');
                         if (el) el.value = timeoutMatch[1];
                     }
-                    if (onErrorMatch) {
-                        const el = document.querySelector('#modal-fields-container select[name="attr_on_error"]') ||
-                                   document.querySelector('#modal-fields-container input[name="attr_on_error"]');
-                        if (el) el.value = onErrorMatch[1];
-                    }
-                    if (retryCountMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_retry_count"]');
-                        if (el) el.value = retryCountMatch[1];
-                    }
-                    if (retryIntMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_retry_interval"]');
-                        if (el) el.value = retryIntMatch[1];
-                    }
                     if (condMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_condition"]');
                         if (el) el.value = condMatch[1];
                     }
                     if (ifVarMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_if_var"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_if_var"]');
                         if (el) el.value = ifVarMatch[1];
                     }
                     if (ifEqMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_if_equals"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_equals"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_if_equals"]');
                         if (el) el.value = ifEqMatch[1];
                     }
                     if (descMatch) {
@@ -4635,12 +4612,8 @@ const IndexHTML = `
                     const streamMatch = text.match(/\bstream="([^"]+)"/);
                     const bufferMatch = text.match(/\bbuffer="([^"]+)"/);
                     const modeMatch = text.match(/\bmode="([^"]+)"/);
-                    const varMatch = text.match(/\b(?:var|variable)="([^"]+)"/);
+                    const varMatch = text.match(/\b(?:input_variable|var|variable)="([^"]+)"/);
                     const langMatch = text.match(/\b(?:language|lang)="([^"]+)"/);
-                    const condMatch = text.match(/\b(?:condition|cond)="([^"]+)"/);
-                    const onErrorMatch = text.match(/\bon_error="([^"]+)"/);
-                    const retryCountMatch = text.match(/\bretry_count="([^"]+)"/);
-                    const timeoutMatch = text.match(/\btimeout="([^"]+)"/);
                     const descMatch = text.match(/\bdescription="([^"]+)"/);
 
                     if (idMatch) {
@@ -4667,30 +4640,14 @@ const IndexHTML = `
                         if (el) el.value = modeMatch[1];
                     }
                     if (varMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_var"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_var"]');
                         if (el) el.value = varMatch[1];
                     }
                     if (langMatch) {
                         const el = document.querySelector('#modal-fields-container select[name="attr_language"]') ||
                                    document.querySelector('#modal-fields-container input[name="attr_language"]');
                         if (el) el.value = langMatch[1];
-                    }
-                    if (condMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_condition"]');
-                        if (el) el.value = condMatch[1];
-                    }
-                    if (onErrorMatch) {
-                        const el = document.querySelector('#modal-fields-container select[name="attr_on_error"]') ||
-                                   document.querySelector('#modal-fields-container input[name="attr_on_error"]');
-                        if (el) el.value = onErrorMatch[1];
-                    }
-                    if (retryCountMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_retry_count"]');
-                        if (el) el.value = retryCountMatch[1];
-                    }
-                    if (timeoutMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_timeout"]');
-                        if (el) el.value = timeoutMatch[1];
                     }
                     if (descMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_description"]');
@@ -4722,12 +4679,9 @@ const IndexHTML = `
                 if (text.startsWith('<while') || text.includes('<while')) {
                     const idMatch = text.match(/\bid="([^"]+)"/);
                     const condMatch = text.match(/\b(?:condition|cond)="([^"]+)"/);
-                    const varMatch = text.match(/\b(?:var|if_var)="([^"]+)"/);
+                    const varMatch = text.match(/\b(?:input_variable|var|if_var)="([^"]+)"/);
                     const eqMatch = text.match(/\b(?:equals|val|value|if_val|if_equals)="([^"]+)"/);
                     const maxIterMatch = text.match(/\b(?:max_iterations|max_loops)="([^"]+)"/);
-                    const timeoutMatch = text.match(/\btimeout="([^"]+)"/);
-                    const onErrorMatch = text.match(/\bon_error="([^"]+)"/);
-                    const retryCountMatch = text.match(/\bretry_count="([^"]+)"/);
                     const descMatch = text.match(/\bdescription="([^"]+)"/);
 
                     if (idMatch) {
@@ -4739,7 +4693,8 @@ const IndexHTML = `
                         if (el) el.value = condMatch[1];
                     }
                     if (varMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_var"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_var"]');
                         if (el) el.value = varMatch[1];
                     }
                     if (eqMatch) {
@@ -4749,19 +4704,6 @@ const IndexHTML = `
                     if (maxIterMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_max_iterations"]');
                         if (el) el.value = maxIterMatch[1];
-                    }
-                    if (timeoutMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_timeout"]');
-                        if (el) el.value = timeoutMatch[1];
-                    }
-                    if (onErrorMatch) {
-                        const el = document.querySelector('#modal-fields-container select[name="attr_on_error"]') ||
-                                   document.querySelector('#modal-fields-container input[name="attr_on_error"]');
-                        if (el) el.value = onErrorMatch[1];
-                    }
-                    if (retryCountMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_retry_count"]');
-                        if (el) el.value = retryCountMatch[1];
                     }
                     if (descMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_description"]');
@@ -4773,28 +4715,12 @@ const IndexHTML = `
                 }
                 // If it's an XML snippet for parallel
                 if (text.startsWith('<parallel') || text.includes('<parallel')) {
-                    const idMatch = text.match(/\bid="([^"]+)"/);
                     const maxThreadsMatch = text.match(/\b(?:max_threads|threads|concurrency|max_concurrency)="([^"]+)"/);
-                    const timeoutMatch = text.match(/\btimeout="([^"]+)"/);
-                    const onErrorMatch = text.match(/\bon_error="([^"]+)"/);
                     const descMatch = text.match(/\bdescription="([^"]+)"/);
 
-                    if (idMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_id"]');
-                        if (el && !el.value) el.value = idMatch[1];
-                    }
                     if (maxThreadsMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_max_threads"]');
                         if (el) el.value = maxThreadsMatch[1];
-                    }
-                    if (timeoutMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_timeout"]');
-                        if (el) el.value = timeoutMatch[1];
-                    }
-                    if (onErrorMatch) {
-                        const el = document.querySelector('#modal-fields-container select[name="attr_on_error"]') ||
-                                   document.querySelector('#modal-fields-container input[name="attr_on_error"]');
-                        if (el) el.value = onErrorMatch[1];
                     }
                     if (descMatch) {
                         const el = document.querySelector('#modal-fields-container input[name="attr_description"]');
@@ -4808,7 +4734,7 @@ const IndexHTML = `
                 if (text.startsWith('<if') || text.includes('<if')) {
                     const idMatch = text.match(/\bid="([^"]+)"/);
                     const condMatch = text.match(/\b(?:condition|cond)="([^"]+)"/);
-                    const varMatch = text.match(/\b(?:var|if_var)="([^"]+)"/);
+                    const varMatch = text.match(/\b(?:input_variable|var|if_var)="([^"]+)"/);
                     const eqMatch = text.match(/\b(?:equals|val|value|if_val|if_equals)="([^"]+)"/);
                     const descMatch = text.match(/\bdescription="([^"]+)"/);
 
@@ -4821,7 +4747,8 @@ const IndexHTML = `
                         if (el) el.value = condMatch[1];
                     }
                     if (varMatch) {
-                        const el = document.querySelector('#modal-fields-container input[name="attr_var"]');
+                        const el = document.querySelector('#modal-fields-container input[name="attr_input_variable"]') ||
+                                   document.querySelector('#modal-fields-container input[name="attr_var"]');
                         if (el) el.value = varMatch[1];
                     }
                     if (eqMatch) {

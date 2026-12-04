@@ -193,9 +193,7 @@ Attributes:
 .B lang
 (default
 .BR sql ),
-.B var
-/
-.B variable
+.B input_variable
 (takes precedence over inline SQL text when non-empty), inline SQL query before child elements.
 .SS <group>
 Organizes nested steps into a sequential block with optional conditional execution, database transaction wrapping, or dedicated connection pinning.
@@ -209,7 +207,7 @@ Identity & timeout:
 .IR description .
 .IP \(bu 3
 Condition attributes:
-.IR var " / " if_var ,
+.IR input_variable ,
 .IR equals " / " val " / " value " / " if_val " / " if_equals ,
 .IR condition " / " cond .
 .IP \(bu 3
@@ -252,7 +250,7 @@ to the zero-based iteration index.
 .IP \(bu 3
 Attributes:
 .IR id ,
-.IR var " / " if_var ,
+.IR input_variable ,
 .IR equals " / " val " / " value " / " if_val " / " if_equals ,
 .IR condition " / " cond ,
 .B max_iterations
@@ -271,7 +269,7 @@ when the condition fails.
 Attributes on
 .BR <if> :
 .IR id ,
-.IR var " / " if_var ,
+.IR input_variable ,
 .IR equals " / " val " / " value " / " if_val " / " if_equals ,
 .IR condition " / " cond ,
 .IR description .
@@ -316,7 +314,7 @@ Attributes:
 .I file
 (mutually exclusive with inline template body),
 .IR engine ,
-.IR output_var " / " var ,
+.IR output_variable ,
 .I mode
 .RB ( summary
 returns brief status; unset returns rendered text).
@@ -329,9 +327,9 @@ Attributes:
 .B database
 (mandatory),
 .IR id ,
-.IR var " / " variable
+.I input_variable
 (SQL source variable; overrides inline body when non-empty),
-.IR output_var " / " out_var " / " output_variable ,
+.IR output_variable ,
 and inline SQL statement body.
 .SS <sql_bulk>
 Streams rows returned by a source SQL query into a destination table.
@@ -354,8 +352,8 @@ placeholders),
 (defaults to source
 .IR db ),
 .IR batch_size ,
-.IR var " / " variable ,
-.IR output_var " / " out_var
+.IR input_variable ,
+.I output_variable
 (receives copied row count),
 SQL Server bulk options
 .B tablock
@@ -395,8 +393,8 @@ Attributes:
 .BR scan " / " list ),
 .IR key ,
 .IR value ,
-.IR var " / " variable ,
-.IR output_var " / " out_var " / " output_variable ,
+.IR input_variable ,
+.IR output_variable ,
 or inline DSL command text (for example,
 .B "set user:101 Alice"
 or
@@ -420,14 +418,14 @@ Attributes:
 .B batch_size
 (default
 .BR 10000 ),
-.IR var " / " variable ,
-.IR output_var " / " out_var ,
+.IR input_variable ,
+.IR output_variable ,
 and inline SQL query.
 .SS <assert>
 Evaluates a pipeline variable against an expected value and triggers failure handling when unmet.
 .IP \(bu 3
 Attributes:
-.B var
+.B input_variable
 (mandatory),
 .IR equals " / " value ,
 .IR operator ,
@@ -436,9 +434,10 @@ Attributes:
 .RB ( halt
 [default],
 .BR warn ,
+.BR continue ,
 or
-.BR continue ),
-.IR fail_var ,
+.BR set_var ),
+.IR output_variable ,
 .B fail_val
 (default
 .BR true ),
@@ -454,7 +453,7 @@ Read local file contents into a variable or write variable/inline text to a loca
 path via
 .IR file " / " path " / " filename ;
 output variable via
-.IR var " / " variable " / " output_var " / " output_variable " / " out_var ;
+.IR output_variable ;
 optional
 .IR id .
 .IP \(bu 3
@@ -462,7 +461,7 @@ optional
 destination via
 .IR file " / " path " / " filename ;
 payload via
-.IR var " / " variable
+.I input_variable
 or inline body (with
 .B {{var}}
 interpolation);
@@ -484,7 +483,9 @@ path),
 .B sheet
 (default
 .BR Sheet1 ),
-.B db
+.BR db ,
+optional
+.IR input_variable ,
 and inline SQL query (writes column headers to row 1 and query rows beneath), optional
 .IR id .
 .IP \(bu 3
@@ -499,7 +500,7 @@ path),
 (default
 .BR true ;
 uses first row as JSON object keys),
-.IR output_var " / " var
+.I output_variable
 (receives JSON array of row objects), optional
 .IR id .
 .SS <json_path>, <yaml_path>, and <xml_xpath>
@@ -509,7 +510,7 @@ Extract values or nodes from structured documents in files or variables.
 source via
 .I file
 or
-.IR var ;
+.IR input_variable ;
 query via
 .IR path " / " jsonpath
 or inline body;
@@ -519,13 +520,13 @@ or inline body;
 .BR json ,
 .BR json_array );
 destination via
-.IR output_var " / " out_var .
+.IR output_variable .
 .IP \(bu 3
 .BR <yaml_path> :
 source via
 .I file
 or
-.IR var ;
+.IR input_variable ;
 query via
 .IR path " / " yamlpath
 or inline body;
@@ -536,13 +537,13 @@ or inline body;
 .BR json_array ,
 .BR yaml );
 destination via
-.IR output_var " / " out_var .
+.IR output_variable .
 .IP \(bu 3
 .BR <xml_xpath> :
 source via
 .I file
 or
-.IR var ;
+.IR input_variable ;
 query via
 .I xpath
 or inline body;
@@ -552,7 +553,7 @@ or inline body;
 .BR xml ,
 .BR json_array );
 mandatory
-.BR output_var .
+.BR output_variable .
 .SS <http_client>
 Sends an HTTP/HTTPS request with variable interpolation and stores the response body and status code.
 .IP \(bu 3
@@ -572,7 +573,7 @@ or inline payload,
 pairs),
 .IR content_type ,
 response body variable
-.IR var " / " variable " / " output_var " / " output_variable " / " out_var ,
+.IR output_variable ,
 status code variable
 .IR status_code_var " / " status_code_variable " / " status_var " / " status_variable .
 .IP \(bu 3
@@ -612,12 +613,12 @@ Transport, redirect & TLS attributes:
     <variable name="BatchDate" type="string" value="2026-10-10" />
   </variables>
   <preflight>
-    <sql id="ping" db="analytics_db" output_var="OK">SELECT 'ready'</sql>
-    <assert var="OK" equals="ready" on_failure="halt" />
+    <sql id="ping" db="analytics_db" output_variable="OK">SELECT 'ready'</sql>
+    <assert input_variable="OK" equals="ready" on_failure="halt" />
   </preflight>
   <flow>
     <group id="daily_load" db="analytics_db" session="true" transaction="true">
-      <sql id="extract" db="analytics_db" output_var="ROW_CNT">
+      <sql id="extract" db="analytics_db" output_variable="ROW_CNT">
         SELECT COUNT(*) FROM events WHERE event_date = '{{BatchDate}}'
       </sql>
     </group>

@@ -352,7 +352,7 @@
                 <xsl:when test="@condition">
                     <xsl:value-of select="@condition" />
                 </xsl:when>
-                <xsl:when test="@var"><xsl:value-of select="@var" /> == <xsl:value-of
+                <xsl:when test="@input_variable"><xsl:value-of select="@input_variable" /> == <xsl:value-of
                         select="@equals" /></xsl:when>
                 <xsl:otherwise>Check Condition</xsl:otherwise>
             </xsl:choose>
@@ -451,8 +451,8 @@
         </xsl:variable>
 
     <xsl:value-of
-            select="$loopStart" />{"🔄 Loop: <xsl:value-of select="$loopName" /><xsl:if test="@var">
-        (<xsl:value-of select="@var" />)</xsl:if>"} <xsl:value-of select="$loopEnd" />(( Loop Exit
+            select="$loopStart" />{"🔄 Loop: <xsl:value-of select="$loopName" /><xsl:if test="@input_variable">
+        (<xsl:value-of select="@input_variable" />)</xsl:if>"} <xsl:value-of select="$loopEnd" />(( Loop Exit
         )) <xsl:if test="*">
             <xsl:apply-templates select="*" mode="render-mermaid" />
             <xsl:variable name="cEntry">

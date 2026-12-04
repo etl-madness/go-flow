@@ -105,9 +105,9 @@ Use a larger pool for high-throughput bulk workloads and a shorter idle lifetime
 Used for executing standard SQL scripts (DDL, DML, multi-statement batches, and analytical queries).
 - **`db` / `database`**: Name of the configured database connection to execute against.
 - **`id`**: Unique identifier for this step.
-- **`output_var` / `var` / `variable`**: (Optional) Pipeline variable where query results (with column headers) or affected row counts will be stored as a string.
+- **`output_variable` / `var` / `variable`**: (Optional) Pipeline variable where query results (with column headers) or affected row counts will be stored as a string.
 - **Intelligent Query vs. DML Classification**: Flow employs a token-aware query classifier (`isDMLQuery`) that strips SQL line comments (`--`), block comments (`/* ... */`), and XML `<![CDATA[...]]>` tags.
-  - **Query Mode**: Statements starting with `SELECT`, `WITH`, `SHOW`, `PRAGMA`, `DESCRIBE`, or containing row-returning clauses like `RETURNING` or `OUTPUT` are executed as queries. Results are formatted as a tabular text block into `output_var`. Columns named `deleted_at`, `is_deleted`, `insert_ts`, or `update_count` are recognized as regular projected columns without false DML classification.
+  - **Query Mode**: Statements starting with `SELECT`, `WITH`, `SHOW`, `PRAGMA`, `DESCRIBE`, or containing row-returning clauses like `RETURNING` or `OUTPUT` are executed as queries. Results are formatted as a tabular text block into `output_variable`. Columns named `deleted_at`, `is_deleted`, `insert_ts`, or `update_count` are recognized as regular projected columns without false DML classification.
   - **DML / DDL Mode**: Pure mutating statements (`INSERT`, `UPDATE`, `DELETE`, `MERGE`, `DROP`, `CREATE`, `ALTER`, `TRUNCATE`) are executed as updates, and the affected row count is recorded.
 
 ### 2. `<sql_bulk>`
@@ -132,7 +132,7 @@ Executes individual atomic operations (`get`, `put`/`set`, `delete`/`del`, `scan
 - **`op`**: Operation type: `get`, `put` / `set`, `delete` / `del`, or `scan` / `list`.
 - **`key`**: Target key name.
 - **`value`**: Value payload to store (for `put` / `set`).
-- **`output_var` / `var` / `variable`**: (Optional) Pipeline variable receiving the operation result or returned values.
+- **`output_variable` / `var` / `variable`**: (Optional) Pipeline variable receiving the operation result or returned values.
 - *Inline DSL*: Operations, keys, and values may also be written inside the node body (e.g. `set mykey myval` or `get mykey`).
 
 ### 4. `<kv_bulk>`
@@ -141,7 +141,7 @@ Streams records directly from a SQL query source into a target Key-Value store b
 - **`target_db`**: Target Key-Value database connection handle.
 - **`target_bucket`**: Target bucket or key namespace prefix in the destination KV store.
 - **`batch_size`**: Number of records committed per chunk (defaults to `10000`). Automatically flushes Badger write batches and submits transactional commits in Etcd.
-- **`output_var` / `var`**: (Optional) Pipeline variable receiving the total count of transferred records.
+- **`output_variable` / `var`**: (Optional) Pipeline variable receiving the total count of transferred records.
 - *Query Body*: The enclosed SQL query must project at least two columns: `key` (col 1) and `value` (col 2).
 
 ---
@@ -197,7 +197,7 @@ Filter database records dynamically utilizing pipeline environment variables.
         <variable name="LIMIT_COUNT" type="int" value="10" />
     </variables>
     <flow>
-        <sql id="fetch_top_products" db="production_db" output_var="RECOMMENDED_PRODUCTS">
+        <sql id="fetch_top_products" db="production_db" output_variable="RECOMMENDED_PRODUCTS">
             SELECT product_id, title, rating 
             FROM store.products 
             WHERE rating >= {{MIN_RATING}} 
@@ -341,7 +341,7 @@ Extract data from a spreadsheet using `<excel_read>` and write it to a database 
     </databases>
     <flow>
         <!-- 1. Extract spreadsheet data into a pipeline variable containing JSON string -->
-        <excel_read file="./uploads/inventory_updates.xlsx" sheet="New_Arrivals" header="true" output_var="EXCEL_JSON" />
+        <excel_read file="./uploads/inventory_updates.xlsx" sheet="New_Arrivals" header="true" output_variable="EXCEL_JSON" />
         
         <!-- 2. Loop over extracted data programmatically and insert/update in database -->
         <script lang="go">
@@ -448,7 +448,7 @@ If your database engine supports native JSON processing functions, you can pass 
     </databases>
     <flow>
         <!-- 1. Extract spreadsheet rows to a variable containing a JSON array string -->
-        <excel_read file="./uploads/catalog.xlsx" sheet="Products" header="true" output_var="CATALOG_JSON" />
+        <excel_read file="./uploads/catalog.xlsx" sheet="Products" header="true" output_variable="CATALOG_JSON" />
 
         <!-- 2. Deserialize and insert directly inside SQL using postgres JSON engine functions -->
         <sql id="import_catalog" db="store_db">
@@ -469,7 +469,7 @@ If your database engine supports native JSON processing functions, you can pass 
     </databases>
     <flow>
         <!-- 1. Extract worksheet data into a variable containing a JSON array string -->
-        <excel_read file="./uploads/users.xlsx" sheet="Sheet1" header="true" output_var="USER_JSON" />
+        <excel_read file="./uploads/users.xlsx" sheet="Sheet1" header="true" output_variable="USER_JSON" />
 
         <!-- 2. Parse and insert using SQLite's built-in json_each function -->
         <sql id="import_users" db="local_db">
@@ -492,7 +492,7 @@ If your database engine supports native JSON processing functions, you can pass 
     </databases>
     <flow>
         <!-- 1. Extract spreadsheet rows into a JSON array variable string -->
-        <excel_read file="./uploads/catalog.xlsx" sheet="Products" header="true" output_var="CATALOG_JSON" />
+        <excel_read file="./uploads/catalog.xlsx" sheet="Products" header="true" output_variable="CATALOG_JSON" />
 
         <!-- 2. Parse and insert using SQL Server's native OPENJSON function -->
         <sql id="import_catalog_mssql" db="mssql_db">
@@ -524,18 +524,18 @@ Demonstrates interacting with embedded stores (`bbolt`, `badger`) and server ins
     <flow>
         <!-- Attribute syntax: write and read from bbolt -->
         <kv id="set_cfg" db="local_cache" bucket="settings" op="put" key="max_workers" value="64" />
-        <kv id="get_cfg" db="local_cache" bucket="settings" op="get" key="max_workers" output_var="WORKER_COUNT" />
+        <kv id="get_cfg" db="local_cache" bucket="settings" op="get" key="max_workers" output_variable="WORKER_COUNT" />
 
         <!-- Inline DSL syntax: Redis commands -->
         <kv id="redis_cache_session" db="redis_pub" bucket="sessions">
             set sess:12345 user_session_payload
         </kv>
-        <kv id="redis_get_session" db="redis_pub" bucket="sessions" output_var="SESSION_DATA">
+        <kv id="redis_get_session" db="redis_pub" bucket="sessions" output_variable="SESSION_DATA">
             get sess:12345
         </kv>
 
         <!-- Prefix Scan -->
-        <kv id="scan_sessions" db="redis_pub" bucket="sessions" op="scan" key="sess:" output_var="ACTIVE_SESSIONS" />
+        <kv id="scan_sessions" db="redis_pub" bucket="sessions" op="scan" key="sess:" output_variable="ACTIVE_SESSIONS" />
 
         <!-- Key Deletion -->
         <kv id="delete_session" db="redis_pub" bucket="sessions" op="del" key="sess:12345" />
@@ -563,7 +563,7 @@ Streams key-value projections from a relational SQL database straight into a Key
                  target_db="fast_redis"
                  target_bucket="product_prices"
                  batch_size="5000"
-                 output_var="RECORDS_CACHED">
+                 output_variable="RECORDS_CACHED">
             SELECT sku, CAST(price AS TEXT) FROM store.products WHERE active = true
         </kv_bulk>
 

@@ -18,7 +18,7 @@ The `<sql_bulk>` node is an optimized pipeline streaming primitive that extracts
 | `fire_triggers` | No | `false` | *(SQL Server)* Executes insert triggers on the target table during bulk load. Set `false` for high-throughput ETL. |
 | `keep_nulls` | No | `false` | *(SQL Server)* Preserves incoming `NULL` values instead of replacing them with target column default definitions. |
 | `timeout` | No | — | Bulk copy timeout duration (e.g. `15m`, `2h`). |
-| `output_var` | No | — | Captures total number of rows streamed to destination into a pipeline variable. |
+| `output_variable` | No | — | Captures total number of rows streamed to destination into a pipeline variable. |
 | `condition` / `cond` | No | — | Condition expression required to execute this step. |
 | `on_error` | No | `stop` | Failure handling strategy: `stop`, `continue`, or `retry`. |
 | `retry_count` | No | `0` | Number of retries on transient connection errors. |
@@ -69,7 +69,7 @@ Streams aggregated daily orders directly from a production PostgreSQL instance i
                   target_db="reporting_sqlite"
                   target_table="daily_sales_summary"
                   batch_size="5000"
-                  output_var="ROWS_COPIED">
+                  output_variable="ROWS_COPIED">
             SELECT 
                 customer_id,
                 SUM(amount) AS total_amount,
@@ -82,7 +82,7 @@ Streams aggregated daily orders directly from a production PostgreSQL instance i
 
         <!-- Validate with assertion -->
         <assert id="verify_replication"
-                var="ROWS_COPIED"
+                input_variable="ROWS_COPIED"
                 condition="ROWS_COPIED > 0"
                 message="Expected at least one daily summary record to be copied." />
     </flow>
@@ -123,7 +123,7 @@ Transfers millions of transaction records from a transactional PostgreSQL log in
                   fire_triggers="false"
                   keep_nulls="true"
                   timeout="2h"
-                  output_var="TOTAL_REPLICATED">
+                  output_variable="TOTAL_REPLICATED">
             SELECT 
                 tx_id,
                 account_id,
@@ -151,7 +151,7 @@ When `target_db` is omitted, `<sql_bulk>` automatically reuses the source `db` c
           db="crm_database"
           target_table="tickets_archive_2025"
           batch_size="10000"
-          output_var="ARCHIVED_COUNT">
+          output_variable="ARCHIVED_COUNT">
     SELECT * 
     FROM tickets 
     WHERE status = 'CLOSED' 

@@ -33,7 +33,7 @@ type ComponentCatalog struct {
 
 func retryPolicyFields() []ComponentField {
 	return []ComponentField{
-		{Name: "retries", Label: "Retries", Type: "int", Mandatory: false, Default: "0", Description: "Number of retry attempts on transient failures (flow v1.4.8)"},
+		{Name: "retries", Label: "Retries", Type: "int", Mandatory: false, Default: "0", Description: "Number of retry attempts on transient failures"},
 		{Name: "retry_delay", Label: "Retry Delay", Type: "text", Mandatory: false, Default: "500ms", Description: "Initial backoff delay between retries (e.g. 500ms, 2s, 10s)"},
 		{Name: "retry_backoff", Label: "Retry Backoff", Type: "select", Mandatory: false, Default: "exponential", Options: []string{"exponential", "linear", "fixed"}, Description: "Backoff strategy: exponential (default), linear, or fixed"},
 		{Name: "retry_max_delay", Label: "Retry Max Delay", Type: "text", Mandatory: false, Description: "Maximum cap on backoff delay (e.g. 30s, 2m)"},
@@ -76,7 +76,7 @@ func hadoopJobFields(defaultEngine string, includeEngine bool) []ComponentField 
 		ComponentField{Name: "poll_interval", Label: "Poll Interval", Type: "text", Mandatory: false, Default: "3s", Description: "Polling frequency while waiting (e.g. 3s, 5s, 10s)"},
 		ComponentField{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Default: "30m", Description: "Overall deadline before automatically canceling/killing remote job"},
 		ComponentField{Name: "job_id_var", Label: "Job ID Variable", Type: "text", Mandatory: false, Description: "Variable receiving the Livy batch ID or YARN application-id"},
-		ComponentField{Name: "output_var", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable receiving the final status JSON response"},
+		ComponentField{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable receiving the final status JSON response"},
 		ComponentField{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of this Hadoop job step"},
 	)
 	return append(fields, retryPolicyFields()...)
@@ -85,12 +85,11 @@ func hadoopJobFields(defaultEngine string, includeEngine bool) []ComponentField 
 func htmlTemplateFields() []ComponentField {
 	return []ComponentField{
 		{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID"},
-		{Name: "into", Label: "Into Variable", Type: "text", Mandatory: false, Description: "Variable name to receive rendered HTML"},
-		{Name: "file", Label: "Output HTML File", Type: "text", Mandatory: false, Description: "File path to write rendered HTML directly"},
+		{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable name receiving rendered HTML output"},
+		{Name: "file", Label: "Source / Output HTML File", Type: "text", Mandatory: false, Description: "External HTML template file path"},
 		{Name: "name", Label: "Template Name", Type: "text", Mandatory: false, Description: "Optional template identifier during parsing"},
-		{Name: "output_var", Label: "Output Variable (Alias)", Type: "text", Mandatory: false, Description: "Alias for into"},
-		{Name: "var", Label: "Var (Alias)", Type: "text", Mandatory: false, Description: "Alias for into"},
-		{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Template rendering timeout duration (e.g. 10s, 1m)"},
+		{Name: "engine", Label: "Template Engine", Type: "select", Mandatory: false, Default: "html", Options: []string{"html", "text"}, Description: "Template engine type (defaults to html)"},
+		{Name: "mode", Label: "Logging Mode", Type: "select", Mandatory: false, Default: "text", Options: []string{"text", "summary"}, Description: "Output logging mode: text or summary"},
 		{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of this HTML template step"},
 	}
 }
@@ -98,12 +97,11 @@ func htmlTemplateFields() []ComponentField {
 func xmlPathFields(modeDescription string) []ComponentField {
 	return []ComponentField{
 		{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and orchestration"},
-		{Name: "source", Label: "Source XML Variable", Type: "text", Mandatory: true, Description: "Variable holding XML string (alias var)"},
-		{Name: "query", Label: "XPath Query", Type: "text", Mandatory: true, Description: "XPath expression (alias xpath, e.g. //book/title/text())"},
-		{Name: "into", Label: "Target Variable", Type: "text", Mandatory: true, Description: "Variable receiving result (alias output_var)"},
+		{Name: "input_variable", Label: "Input XML Variable", Type: "text", Mandatory: false, Description: "Variable holding raw XML source (required if file is omitted)"},
+		{Name: "xpath", Label: "XPath Query", Type: "text", Mandatory: true, Description: "XPath expression (e.g. //book/title/text())"},
+		{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: true, Description: "Variable receiving XPath evaluation results"},
 		{Name: "mode", Label: "Output Mode", Type: "select", Mandatory: false, Default: "text", Options: []string{"text", "xml", "json_array"}, Description: modeDescription},
-		{Name: "file", Label: "Source File Path", Type: "text", Mandatory: false, Description: "Optional path to XML file on disk instead of variable"},
-		{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Timeout duration"},
+		{Name: "file", Label: "Source File Path", Type: "text", Mandatory: false, Description: "Optional path to XML file on disk instead of input_variable"},
 		{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Step explanation displayed in logs and flowcharts"},
 	}
 }
@@ -145,6 +143,8 @@ func GetCatalog() *ComponentCatalog {
 				{Name: "max_open_conns", Label: "Max Open Conns", Type: "int", Mandatory: false, Default: "25"},
 				{Name: "max_idle_conns", Label: "Max Idle Conns", Type: "int", Mandatory: false, Default: "10"},
 				{Name: "conn_max_lifetime_seconds", Label: "Max Lifetime (sec or duration)", Type: "text", Mandatory: false, Default: "300", Description: "Maximum duration a connection is recycled (e.g. 300 or 5m)"},
+				{Name: "conn_max_idle_time_seconds", Label: "Max Idle Time (sec or duration)", Type: "text", Mandatory: false, Description: "Maximum duration an idle connection stays in pool"},
+				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Description of the database connection"},
 			},
 			DefaultXML: `<database name="local_sqlite" driver="sqlite" connection_string="./pipeline_data.db" />`,
 		},
@@ -168,23 +168,19 @@ func GetCatalog() *ComponentCatalog {
 			Tag:         "script",
 			Name:        "Script Execution",
 			Category:    "Control Flow",
-			Description: "Executes dynamic code with cross-platform runtimes (zero-dependency embedded Go, PowerShell Core, Windows PowerShell, Bash, POSIX sh, Cmd, Git-Bash, Zsh, .NET Script).",
+			Description: "Executes dynamic code with cross-platform runtimes (zero-dependency embedded Go, Lua, PowerShell Core, Windows PowerShell, Bash, POSIX sh, Cmd, Git-Bash, Zsh, .NET Script).",
 			Section:     "flow",
 			HasContent:  true,
 			ContentHelp: "Inline script code executed by the chosen interpreter runtime. Supports variable interpolation and host APIs.",
-			Fields: []ComponentField{
+			Fields: append([]ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and telemetry"},
-				{Name: "language", Label: "Script Language / Runtime", Type: "select", Mandatory: true, Default: "powershell", Options: []string{"powershell", "pwsh", "shell", "bash", "cmd", "go", "git-bash", "zsh", "dotnet-script", "csx"}, Description: "Target interpreter runtime (e.g. go, pwsh, powershell, bash, sh)"},
-				{Name: "output_var", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable name receiving script standard output (stdout)"},
-				{Name: "var", Label: "Script Body Variable", Type: "text", Mandatory: false, Description: "Optional pipeline variable containing script code to execute (overrides body)"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Execution timeout duration (e.g. 10s, 45s, 5m, 1h)"},
+				{Name: "language", Label: "Script Language / Runtime", Type: "select", Mandatory: true, Default: "powershell", Options: []string{"powershell", "pwsh", "shell", "bash", "cmd", "go", "lua", "git-bash", "zsh", "dotnet-script", "csx"}, Description: "Target interpreter runtime (e.g. go, lua, pwsh, powershell, bash, sh)"},
+				{Name: "file_path", Label: "Script File Path", Type: "text", Mandatory: false, Description: "Optional external script file path (alias file / path)"},
+				{Name: "input_variable", Label: "Input Script Variable", Type: "text", Mandatory: false, Description: "Optional pipeline variable providing script code dynamically"},
+				{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable name receiving script stdout/stderr output"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable explanation of script action"},
-				{Name: "on_error", Label: "On Error", Type: "select", Mandatory: false, Default: "stop", Options: []string{"stop", "continue", "retry"}, Description: "Failure policy when the script exits with non-zero code"},
-				{Name: "retry_count", Label: "Retry Count", Type: "int", Mandatory: false, Default: "0", Description: "Number of retries when on_error is set to retry"},
-				{Name: "retry_interval", Label: "Retry Interval", Type: "text", Mandatory: false, Description: "Delay between retries (e.g. 2s, 10s)"},
-				{Name: "db", Label: "Database Alias", Type: "text", Mandatory: false, Description: "Optional database connection alias for language='sql' or database scripts"},
-			},
-			DefaultXML: `<script id="RunScript" language="powershell" output_var="ScriptOutput">
+			}, retryPolicyFields()...),
+			DefaultXML: `<script id="RunScript" language="powershell" output_variable="ScriptOutput">
 Write-Host "Running pipeline script..."
 </script>`,
 		},
@@ -193,23 +189,21 @@ Write-Host "Running pipeline script..."
 			Tag:         "group",
 			Name:        "Execution Group",
 			Category:    "Control Flow",
-			Description: "Groups pipeline steps together with independent retry, transaction boundaries, and error policies.",
+			Description: "Groups pipeline steps together with transaction boundaries, pinned DB sessions, and conditional execution.",
 			Section:     "flow",
 			HasContent:  false,
 			Fields: []ComponentField{
 				{Name: "id", Label: "Group ID", Type: "text", Mandatory: true, Description: "Unique group step identifier"},
 				{Name: "transaction", Label: "Transactional", Type: "bool", Mandatory: false, Default: "false", Options: []string{"true", "false"}, Description: "Wraps child steps in an atomic database transaction with savepoint nesting"},
+				{Name: "session", Label: "Pin Session", Type: "bool", Mandatory: false, Default: "false", Options: []string{"true", "false"}, Description: "Pins a single database session across child steps without opening a transaction"},
 				{Name: "db", Label: "Database Connection", Type: "text", Mandatory: false, Description: "Database connection name for transaction group and savepoint scoping"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Transaction execution deadline duration (e.g. 30s, 5m)"},
-				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Description of the group block"},
+				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Group or transaction execution deadline duration (e.g. 30s, 5m)"},
 				{Name: "condition", Label: "Condition Expression", Type: "text", Mandatory: false, Description: "Inline boolean expression evaluated before execution (e.g. {{IsActive}} == true)"},
-				{Name: "if_var", Label: "Condition Variable", Type: "text", Mandatory: false, Description: "Pipeline variable name evaluated before executing child steps"},
-				{Name: "if_equals", Label: "Expected Value", Type: "text", Mandatory: false, Description: "Expected variable value required for execution"},
-				{Name: "on_error", Label: "On Error", Type: "select", Mandatory: false, Default: "stop", Options: []string{"stop", "continue", "retry"}},
-				{Name: "retry_count", Label: "Retry Count", Type: "int", Mandatory: false, Default: "0"},
-				{Name: "retry_interval", Label: "Retry Interval", Type: "text", Mandatory: false, Description: "Delay between retries (e.g. 2s, 10s)"},
+				{Name: "input_variable", Label: "Condition Variable", Type: "text", Mandatory: false, Description: "Pipeline variable name evaluated before executing child steps"},
+				{Name: "equals", Label: "Expected Value", Type: "text", Mandatory: false, Description: "Expected variable value required for execution (alias if_equals)"},
+				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Description of the group block"},
 			},
-			DefaultXML: `<group id="TransformBatch" transaction="false" on_error="stop"></group>`,
+			DefaultXML: `<group id="TransformBatch" transaction="false"></group>`,
 		},
 		{
 			Type:        "if",
@@ -221,12 +215,12 @@ Write-Host "Running pipeline script..."
 			HasContent:  false,
 			Fields: []ComponentField{
 				{Name: "id", Label: "Condition ID", Type: "text", Mandatory: true, Description: "Unique step ID"},
-				{Name: "var", Label: "Variable Name", Type: "text", Mandatory: false, Description: "Variable name to evaluate (alias: if_var)"},
+				{Name: "input_variable", Label: "Input Variable", Type: "text", Mandatory: false, Description: "Variable name evaluated for branch execution"},
 				{Name: "equals", Label: "Equals Value", Type: "text", Mandatory: false, Description: "Expected target value for truthy branch (aliases: val, value, if_val, if_equals)"},
 				{Name: "condition", Label: "Condition Expression", Type: "text", Mandatory: false, Description: "Dynamic boolean or template expression (alias: cond)"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Description of the conditional logic"},
 			},
-			DefaultXML: `<if id="CheckStatus" var="JobStatus" equals="COMPLETED">
+			DefaultXML: `<if id="CheckStatus" input_variable="JobStatus" equals="COMPLETED">
     <then></then>
     <else></else>
 </if>`,
@@ -246,12 +240,8 @@ Write-Host "Running pipeline script..."
 				{Name: "stream", Label: "Streaming Mode", Type: "bool", Mandatory: false, Default: "true", Options: []string{"true", "false"}, Description: "Constant-memory streaming cursor mode (default true)"},
 				{Name: "buffer", Label: "Buffer In-Memory", Type: "bool", Mandatory: false, Default: "false", Options: []string{"true", "false"}, Description: "Opt-in in-memory buffering to read rows upfront (capped at 100k) and release DB cursor early"},
 				{Name: "mode", Label: "Execution Mode", Type: "select", Mandatory: false, Default: "stream", Options: []string{"stream", "buffer"}, Description: "Loop execution mode: 'stream' (default, O(1) RAM) or 'buffer'"},
-				{Name: "var", Label: "Query Variable", Type: "text", Mandatory: false, Description: "Optional variable containing driver query (if not provided in body)"},
+				{Name: "input_variable", Label: "Input Query Variable", Type: "text", Mandatory: false, Description: "Optional variable containing the driver SQL query text"},
 				{Name: "language", Label: "Driver Language", Type: "select", Mandatory: false, Default: "sql", Options: []string{"sql"}, Description: "Driver query language runtime (default sql)"},
-				{Name: "condition", Label: "Condition Expression", Type: "text", Mandatory: false, Description: "Optional pre-condition expression to skip or execute loop"},
-				{Name: "on_error", Label: "On Error Action", Type: "select", Mandatory: false, Default: "stop", Options: []string{"stop", "continue", "retry"}, Description: "Error policy: stop (default), continue, or retry"},
-				{Name: "retry_count", Label: "Retry Count", Type: "text", Mandatory: false, Description: "Number of retries for failed child steps"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Loop timeout duration (e.g. 30s, 5m)"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Description of the loop"},
 			},
 			DefaultXML: `<foreach id="ProcessRecords" db="local_sqlite" stream="true">
@@ -263,20 +253,18 @@ SELECT id, name FROM raw_items WHERE status = 'pending';
 			Tag:         "while",
 			Name:        "While Loop",
 			Category:    "Control Flow",
-			Description: "Executes inner steps repeatedly while a condition expression remains true.",
+			Description: "Executes inner steps repeatedly while a condition expression or variable check remains true.",
 			Section:     "flow",
 			HasContent:  false,
 			Fields: []ComponentField{
 				{Name: "id", Label: "Loop ID", Type: "text", Mandatory: true, Description: "Unique step ID"},
-				{Name: "condition", Label: "Condition Expression", Type: "text", Mandatory: false, Description: "Loop while this condition is true (e.g. ne .Status \"COMPLETE\")"},
-				{Name: "var", Label: "Variable Name", Type: "text", Mandatory: false, Description: "Variable name to monitor (e.g. JobStatus)"},
-				{Name: "equals", Label: "Equals Value", Type: "text", Mandatory: false, Description: "Loop while variable equals this value"},
+				{Name: "condition", Label: "Condition Expression", Type: "text", Mandatory: false, Description: "Loop while this condition is true (alias cond)"},
+				{Name: "input_variable", Label: "Input Variable", Type: "text", Mandatory: false, Description: "Variable name evaluated before each iteration (e.g. JobStatus)"},
+				{Name: "equals", Label: "Equals Value", Type: "text", Mandatory: false, Description: "Loop while input_variable equals this value"},
 				{Name: "max_iterations", Label: "Max Iterations", Type: "int", Mandatory: false, Default: "1000", Description: "Infinite loop guard ceiling (defaults to 1000)"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Optional timeout duration for entire while loop (e.g. 5m, 30s)"},
-				{Name: "on_error", Label: "On Error Action", Type: "select", Mandatory: false, Default: "stop", Options: []string{"stop", "continue", "retry"}, Description: "Error policy: stop (default), continue, or retry"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Description of the while loop"},
 			},
-			DefaultXML: `<while id="PollStatus" condition="ne .Status \"COMPLETE\"" max_iterations="50"></while>`,
+			DefaultXML: `<while id="PollStatus" input_variable="JobStatus" equals="RUNNING" max_iterations="50"></while>`,
 		},
 		{
 			Type:        "parallel",
@@ -287,13 +275,10 @@ SELECT id, name FROM raw_items WHERE status = 'pending';
 			Section:     "flow",
 			HasContent:  false,
 			Fields: []ComponentField{
-				{Name: "id", Label: "Parallel Step ID", Type: "text", Mandatory: true, Description: "Unique step ID"},
 				{Name: "max_threads", Label: "Max Threads", Type: "int", Mandatory: false, Default: "4", Description: "Max concurrent worker threads (aliases: threads, concurrency)"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Optional timeout duration for parallel tasks to finish (e.g. 10m)"},
-				{Name: "on_error", Label: "On Error Action", Type: "select", Mandatory: false, Default: "stop", Options: []string{"stop", "continue", "retry"}, Description: "Error policy: stop (default), continue, or retry"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Description of parallel block"},
 			},
-			DefaultXML: `<parallel id="ParallelDownloads" max_threads="4"></parallel>`,
+			DefaultXML: `<parallel max_threads="4"></parallel>`,
 		},
 		{
 			Type:        "lock",
@@ -323,22 +308,16 @@ SELECT id, name FROM raw_items WHERE status = 'pending';
 			Description: "Executes a SQL statement or query with variable binding and optional result mapping.",
 			Section:     "flow",
 			HasContent:  true,
-			ContentHelp: "Raw SQL query or DDL command. Variable interpolation e.g. {{.TableName}} supported.",
-			Fields: []ComponentField{
+			ContentHelp: "Raw SQL query or DDL command. Variable interpolation e.g. {{TableName}} supported.",
+			Fields: append([]ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID"},
 				{Name: "db", Label: "Database Connection", Type: "text", Mandatory: true, Description: "Connection name declared in <databases>"},
-				{Name: "output_var", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable name to capture query result set or affected row count"},
+				{Name: "input_variable", Label: "Input Query Variable", Type: "text", Mandatory: false, Description: "Optional variable providing SQL query text dynamically"},
+				{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable name receiving query result or affected row count"},
 				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Statement execution timeout duration (e.g. 30s, 45m)"},
-				{Name: "into", Label: "Into Variable (Alias)", Type: "text", Mandatory: false, Description: "Legacy alias for output_var"},
-				{Name: "on_error", Label: "On Error", Type: "select", Mandatory: false, Default: "stop", Options: []string{"stop", "continue", "retry"}, Description: "Failure handling strategy"},
-				{Name: "retries", Label: "Retries", Type: "int", Mandatory: false, Default: "0", Description: "Number of retry attempts on transient failures"},
-				{Name: "retry_delay", Label: "Retry Delay", Type: "text", Mandatory: false, Default: "500ms", Description: "Initial backoff delay between retries (e.g. 500ms, 2s)"},
-				{Name: "retry_backoff", Label: "Retry Backoff", Type: "select", Mandatory: false, Default: "exponential", Options: []string{"exponential", "linear", "fixed"}, Description: "Backoff strategy: exponential, linear, or fixed"},
-				{Name: "retry_max_delay", Label: "Retry Max Delay", Type: "text", Mandatory: false, Description: "Maximum backoff cap (e.g. 30s)"},
-				{Name: "retry_on", Label: "Retry On Error Classes", Type: "text", Mandatory: false, Description: "Comma-separated ErrorClass values to retry"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of this SQL step"},
-			},
-			DefaultXML: `<sql id="LoadSummary" db="local_sqlite">
+			}, retryPolicyFields()...),
+			DefaultXML: `<sql id="LoadSummary" db="local_sqlite" output_variable="RecordCount">
 SELECT count(*) FROM raw_records;
 </sql>`,
 		},
@@ -351,12 +330,14 @@ SELECT count(*) FROM raw_records;
 			Section:     "flow",
 			HasContent:  true,
 			ContentHelp: "Source extraction SQL query that pipes rows directly into the destination table.",
-			Fields: []ComponentField{
+			Fields: append([]ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID"},
 				{Name: "db", Label: "Source Database", Type: "text", Mandatory: true, Description: "Source database connection handle declared in <databases>"},
 				{Name: "target_table", Label: "Target Table", Type: "text", Mandatory: true, Description: "Destination table name receiving bulk inserts"},
 				{Name: "target_db", Label: "Target Database", Type: "text", Mandatory: false, Description: "Destination database connection handle (defaults to source db)"},
 				{Name: "batch_size", Label: "Batch Size", Type: "int", Mandatory: false, Default: "10000", Description: "Number of rows committed per network chunk"},
+				{Name: "input_variable", Label: "Input Query Variable", Type: "text", Mandatory: false, Description: "Optional variable supplying source SQL query string"},
+				{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Stores total number of rows streamed to destination"},
 				{Name: "stage_store", Label: "HDFS Stage Store", Type: "text", Mandatory: false, Description: "Registered hdfs/webhdfs connection for HDFS-staged Hive/Impala LOAD DATA INPATH"},
 				{Name: "stage_prefix", Label: "HDFS Stage Prefix", Type: "text", Mandatory: false, Default: "/tmp/flow_stage", Description: "HDFS directory prefix for temporary staged files"},
 				{Name: "stage_format", Label: "HDFS Stage Format", Type: "select", Mandatory: false, Default: "tsv", Options: []string{"tsv", "csv"}, Description: "Delimited file format for HDFS staging (tsv or csv)"},
@@ -365,16 +346,9 @@ SELECT count(*) FROM raw_records;
 				{Name: "fire_triggers", Label: "Fire Triggers", Type: "bool", Mandatory: false, Default: "false", Options: []string{"true", "false"}, Description: "(SQL Server) Fires insert triggers on target table during bulk load"},
 				{Name: "keep_nulls", Label: "Keep Nulls", Type: "bool", Mandatory: false, Default: "false", Options: []string{"true", "false"}, Description: "(SQL Server) Preserves incoming NULLs instead of applying default constraints"},
 				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Bulk copy operation timeout duration (e.g. 10m, 1h)"},
-				{Name: "output_var", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Stores total number of rows streamed to destination"},
-				{Name: "on_error", Label: "On Error", Type: "select", Mandatory: false, Default: "stop", Options: []string{"stop", "continue", "retry"}, Description: "Failure handling strategy"},
-				{Name: "retries", Label: "Retries", Type: "int", Mandatory: false, Default: "0", Description: "Number of retry attempts on transient failures"},
-				{Name: "retry_delay", Label: "Retry Delay", Type: "text", Mandatory: false, Default: "500ms", Description: "Initial backoff delay between retries"},
-				{Name: "retry_backoff", Label: "Retry Backoff", Type: "select", Mandatory: false, Default: "exponential", Options: []string{"exponential", "linear", "fixed"}, Description: "Backoff strategy: exponential, linear, or fixed"},
-				{Name: "retry_max_delay", Label: "Retry Max Delay", Type: "text", Mandatory: false, Description: "Maximum backoff cap"},
-				{Name: "retry_on", Label: "Retry On Error Classes", Type: "text", Mandatory: false, Description: "Comma-separated ErrorClass values to retry"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of bulk stream copy"},
-			},
-			DefaultXML: `<sql_bulk id="BulkInsertRecords" db="source_db" target_db="dest_db" target_table="customers" batch_size="10000" tablock="true">
+			}, retryPolicyFields()...),
+			DefaultXML: `<sql_bulk id="BulkInsertRecords" db="source_db" target_db="dest_db" target_table="customers" batch_size="10000" tablock="true" output_variable="RowsCopied">
 SELECT id, name, email FROM raw_customers;
 </sql_bulk>`,
 		},
@@ -389,19 +363,17 @@ SELECT id, name, email FROM raw_customers;
 			Section:     "flow",
 			HasContent:  true,
 			ContentHelp: "Optional inline DSL commands (e.g. SET mykey 'myval' or GET mykey). Overrides op/key/value attributes if provided.",
-			Fields: []ComponentField{
+			Fields: append([]ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for execution tracking"},
 				{Name: "db", Label: "KV Connection", Type: "text", Mandatory: true, Description: "Database connection name configured with a KV driver (bbolt, badger, redis, etcd)"},
 				{Name: "op", Label: "Operation", Type: "select", Mandatory: false, Default: "get", Options: []string{"get", "put", "delete", "scan"}, Description: "Atomic operation: 'get' (read), 'put' (write), 'delete' (remove), 'scan' (range list)"},
 				{Name: "bucket", Label: "Bucket / Keyspace", Type: "text", Mandatory: false, Default: "default", Description: "Bucket name (bbolt/BadgerDB) or key prefix namespace (Redis/etcd)"},
 				{Name: "key", Label: "Key", Type: "text", Mandatory: false, Description: "Target record key (supports {{VarName}})"},
 				{Name: "value", Label: "Value", Type: "text", Mandatory: false, Description: "Value payload for write operations (supports JSON, strings, {{VarName}})"},
-				{Name: "into", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable name receiving retrieved value or operation result"},
-				{Name: "var", Label: "DSL Variable", Type: "text", Mandatory: false, Description: "Optional environment variable containing dynamic DSL command string"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Operation deadline duration (e.g. 5s, 30s)"},
+				{Name: "input_variable", Label: "Input DSL Variable", Type: "text", Mandatory: false, Description: "Optional variable containing dynamic command DSL text"},
+				{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable name receiving retrieved value or execution output"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of this KV operation"},
-				{Name: "on_error", Label: "On Error", Type: "select", Mandatory: false, Default: "stop", Options: []string{"stop", "continue", "retry"}, Description: "Error handling policy if operation fails"},
-			},
+			}, retryPolicyFields()...),
 			DefaultXML: `<kv id="CacheToken" db="kv_store" op="put" bucket="auth" key="jwt" value="{{NewToken}}" />`,
 		},
 		{
@@ -409,16 +381,25 @@ SELECT id, name, email FROM raw_customers;
 			Tag:         "kv_bulk",
 			Name:        "KV Bulk Operations",
 			Category:    "Key-Value & Cache",
-			Description: "Executes batch key-value insertions, range scans, or prefix queries efficiently.",
+			Description: "Streams bulk SQL records into KV buckets or exports KV buckets into SQL tables.",
 			Section:     "flow",
-			HasContent:  false,
-			Fields: []ComponentField{
+			HasContent:  true,
+			ContentHelp: "Optional source SQL query when streaming from SQL into a KV store.",
+			Fields: append([]ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID"},
-				{Name: "db", Label: "KV Connection", Type: "text", Mandatory: true, Description: "KV database connection handle"},
-				{Name: "bucket", Label: "Bucket", Type: "text", Mandatory: false, Default: "default"},
-				{Name: "source", Label: "Source Dataset", Type: "text", Mandatory: true, Description: "Dataset containing key/value map"},
-			},
-			DefaultXML: `<kv_bulk id="BulkCache" db="kv_store" bucket="lookup" source="{{LookupMap}}" />`,
+				{Name: "db", Label: "Source Connection", Type: "text", Mandatory: true, Description: "Source SQL or KV connection handle"},
+				{Name: "target_db", Label: "Target Connection", Type: "text", Mandatory: false, Description: "Destination KV or SQL connection handle"},
+				{Name: "bucket", Label: "Source Bucket", Type: "text", Mandatory: false, Default: "default", Description: "Source bucket or key prefix"},
+				{Name: "target_bucket", Label: "Target Bucket", Type: "text", Mandatory: false, Description: "Destination KV bucket or prefix"},
+				{Name: "target_table", Label: "Target SQL Table", Type: "text", Mandatory: false, Description: "Destination SQL table for KV-to-SQL bulk export"},
+				{Name: "batch_size", Label: "Batch Size", Type: "int", Mandatory: false, Default: "10000", Description: "Number of records committed per batch"},
+				{Name: "input_variable", Label: "Input Query Variable", Type: "text", Mandatory: false, Description: "Variable containing source extraction SQL query string"},
+				{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable receiving count of written records"},
+				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Description of the bulk KV step"},
+			}, retryPolicyFields()...),
+			DefaultXML: `<kv_bulk id="BulkCache" db="local_sqlite" target_db="kv_store" target_bucket="lookup" batch_size="1000" output_variable="CachedRows">
+SELECT id, name FROM raw_items;
+</kv_bulk>`,
 		},
 
 		// 5. Template & Transformation
@@ -433,15 +414,14 @@ SELECT id, name, email FROM raw_customers;
 			ContentHelp: "Template content. Access variables via {{.VarName}} and built-in functions.",
 			Fields: []ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID"},
-				{Name: "into", Label: "Into Variable", Type: "text", Mandatory: false, Description: "Variable name to receive rendered text"},
-				{Name: "file", Label: "Output / Source File", Type: "text", Mandatory: false, Description: "File path to write rendered output or load external template"},
+				{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable name receiving rendered string output"},
+				{Name: "file", Label: "Source Template File", Type: "text", Mandatory: false, Description: "External template file path"},
 				{Name: "name", Label: "Template Name", Type: "text", Mandatory: false, Description: "Optional template identifier during parsing"},
-				{Name: "output_var", Label: "Output Variable (Alias)", Type: "text", Mandatory: false, Description: "Alias for into"},
-				{Name: "var", Label: "Var (Alias)", Type: "text", Mandatory: false, Description: "Alias for into"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Template rendering timeout duration (e.g. 10s, 1m)"},
+				{Name: "engine", Label: "Template Engine", Type: "select", Mandatory: false, Default: "text", Options: []string{"text", "html"}, Description: "Template engine (defaults to text)"},
+				{Name: "mode", Label: "Logging Mode", Type: "select", Mandatory: false, Default: "text", Options: []string{"text", "summary"}, Description: "Output logging mode: text or summary"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of this template step"},
 			},
-			DefaultXML: `<template id="RenderConfig" into="GeneratedReport">
+			DefaultXML: `<template id="RenderConfig" output_variable="GeneratedReport">
 Report Date: {{.Date}}
 Total Records: {{.RecordCount}}
 Status: {{.Status}}
@@ -457,13 +437,15 @@ Status: {{.Status}}
 			HasContent:  true,
 			ContentHelp: "HTML template body with Go html/template syntax.",
 			Fields:      htmlTemplateFields(),
-			DefaultXML: `<template_html id="GenerateReportHTML" file="report.html">
+			DefaultXML: `<template_html id="GenerateReportHTML" output_variable="ReportHTML">
+<![CDATA[
 <html>
 <body>
     <h1>ETL Execution Report</h1>
     <p>Run Time: {{.Timestamp}}</p>
 </body>
 </html>
+]]>
 </template_html>`,
 		},
 		{
@@ -476,13 +458,15 @@ Status: {{.Status}}
 			HasContent:  true,
 			ContentHelp: "HTML template body with Go html/template syntax.",
 			Fields:      htmlTemplateFields(),
-			DefaultXML: `<html_template id="GenerateReportHTML" file="report.html">
+			DefaultXML: `<html_template id="GenerateReportHTML" output_variable="ReportHTML">
+<![CDATA[
 <html>
 <body>
     <h1>ETL Execution Report</h1>
     <p>Run Time: {{.Timestamp}}</p>
 </body>
 </html>
+]]>
 </html_template>`,
 		},
 
@@ -498,30 +482,28 @@ Status: {{.Status}}
 			Fields: []ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and orchestration"},
 				{Name: "path", Label: "File Path", Type: "text", Mandatory: true, Description: "Path to input file on disk (alias file, supports {{Variables}})"},
-				{Name: "into", Label: "Target Variable", Type: "text", Mandatory: true, Description: "Variable name receiving file content (alias output_var)"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Timeout duration (e.g. 10s, 1m)"},
+				{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: true, Description: "Variable name receiving file contents"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Step explanation displayed in logs and flowcharts"},
 			},
-			DefaultXML: `<file_read id="ReadPayload" path="./data/input.json" into="PayloadText" />`,
+			DefaultXML: `<file_read id="ReadPayload" path="./data/input.json" output_variable="PayloadText" />`,
 		},
 		{
 			Type:        "file_save",
 			Tag:         "file_save",
 			Name:        "Save File",
 			Category:    "File & Storage",
-			Description: "Writes variable text, bytes, or template outputs to a file on disk.",
+			Description: "Writes variable text, bytes, or inline content to a file on disk.",
 			Section:     "flow",
 			HasContent:  true,
-			ContentHelp: "Inline text or template to write if source variable is not specified.",
+			ContentHelp: "Inline text payload to write if input_variable is not specified.",
 			Fields: []ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and orchestration"},
 				{Name: "path", Label: "File Path", Type: "text", Mandatory: true, Description: "Destination file path on disk (alias file, supports {{Variables}})"},
-				{Name: "source", Label: "Source Variable", Type: "text", Mandatory: false, Description: "Variable containing data to write (alias var)"},
-				{Name: "mode", Label: "Write Mode", Type: "select", Mandatory: false, Default: "overwrite", Options: []string{"overwrite", "append"}, Description: "File write mode (overwrite or append)"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Timeout duration (e.g. 10s, 1m)"},
+				{Name: "input_variable", Label: "Input Variable", Type: "text", Mandatory: false, Description: "Variable containing text payload to write"},
+				{Name: "append", Label: "Append Mode", Type: "select", Mandatory: false, Default: "false", Options: []string{"false", "true"}, Description: "Appends to existing file when true; overwrites when false"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Step explanation displayed in logs and flowcharts"},
 			},
-			DefaultXML: `<file_save id="SaveOutput" path="./output/result.csv" source="{{CsvContent}}" mode="overwrite" />`,
+			DefaultXML: `<file_save id="SaveOutput" path="./output/result.csv" input_variable="CsvContent" append="false" />`,
 		},
 		{
 			Type:        "excel_read",
@@ -533,14 +515,13 @@ Status: {{.Status}}
 			HasContent:  false,
 			Fields: []ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and orchestration"},
-				{Name: "file", Label: "Excel File Path", Type: "text", Mandatory: true, Description: "Path to .xlsx file on disk (alias path, supports {{Variables}})"},
+				{Name: "file", Label: "Excel File Path", Type: "text", Mandatory: true, Description: "Path to .xlsx file on disk (supports {{Variables}})"},
 				{Name: "sheet", Label: "Sheet Name", Type: "text", Mandatory: false, Default: "Sheet1", Description: "Target worksheet name to read (defaults to first sheet)"},
 				{Name: "header", Label: "Has Header Row", Type: "select", Mandatory: false, Default: "true", Options: []string{"true", "false"}, Description: "Whether first row contains column header keys for JSON objects"},
-				{Name: "output_var", Label: "Output Variable", Type: "text", Mandatory: true, Description: "Variable name receiving extracted rows as a JSON array string (alias into)"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Timeout duration (e.g. 30s, 2m)"},
+				{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: true, Description: "Variable name receiving extracted rows as a JSON array string"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Step explanation displayed in logs and flowcharts"},
 			},
-			DefaultXML: `<excel_read id="ReadAccounts" file="./spreadsheets/Accounts.xlsx" sheet="Sheet1" header="true" output_var="AccountList" />`,
+			DefaultXML: `<excel_read id="ReadAccounts" file="./spreadsheets/Accounts.xlsx" sheet="Sheet1" header="true" output_variable="AccountList" />`,
 		},
 		{
 			Type:        "excel_write",
@@ -553,11 +534,10 @@ Status: {{.Status}}
 			ContentHelp: "SQL query to extract rows for the worksheet (e.g. SELECT * FROM customers).",
 			Fields: []ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and orchestration"},
-				{Name: "file", Label: "Target Excel File", Type: "text", Mandatory: true, Description: "Path to write destination .xlsx file (alias path)"},
+				{Name: "file", Label: "Target Excel File", Type: "text", Mandatory: true, Description: "Path to write destination .xlsx file"},
 				{Name: "sheet", Label: "Sheet Name", Type: "text", Mandatory: false, Default: "Sheet1", Description: "Target worksheet name to write (defaults to Sheet1)"},
 				{Name: "db", Label: "Database Connection", Type: "text", Mandatory: true, Description: "Database connection name executing source export query"},
-				{Name: "var", Label: "Query Variable", Type: "text", Mandatory: false, Description: "Optional variable containing SQL query if not in element body"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Timeout duration (e.g. 1m, 5m)"},
+				{Name: "input_variable", Label: "Input Query Variable", Type: "text", Mandatory: false, Description: "Optional variable containing the SQL query to execute"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Step explanation displayed in logs and flowcharts"},
 			},
 			DefaultXML: `<excel_write id="ExportSales" file="./reports/Sales.xlsx" sheet="Summary" db="local_sqlite">
@@ -576,15 +556,14 @@ SELECT date, product, revenue FROM sales_data;
 			HasContent:  false,
 			Fields: []ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and orchestration"},
-				{Name: "source", Label: "Source JSON Variable", Type: "text", Mandatory: true, Description: "Variable holding JSON string (alias var)"},
-				{Name: "query", Label: "JSONPath Query", Type: "text", Mandatory: true, Description: "JSONPath expression (alias jsonpath, e.g. $.items[*].id)"},
-				{Name: "into", Label: "Target Variable", Type: "text", Mandatory: true, Description: "Variable receiving extracted result (alias output_var)"},
-				{Name: "mode", Label: "Output Mode", Type: "select", Mandatory: false, Default: "value", Options: []string{"value", "json", "json_array"}, Description: "Output format: value (joined text), json (single object), json_array"},
-				{Name: "file", Label: "Source File Path", Type: "text", Mandatory: false, Description: "Optional path to JSON file on disk instead of variable"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Timeout duration"},
+				{Name: "input_variable", Label: "Input JSON Variable", Type: "text", Mandatory: false, Description: "Variable holding raw JSON string (required if file is omitted)"},
+				{Name: "path", Label: "JSONPath Expression", Type: "text", Mandatory: true, Description: "JSONPath expression (alias jsonpath, e.g. $.items[*].id)"},
+				{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: true, Description: "Variable receiving extracted results"},
+				{Name: "mode", Label: "Output Mode", Type: "select", Mandatory: false, Default: "value", Options: []string{"value", "json", "json_array"}, Description: "Output format: value (scalar/joined text), json (single object), json_array"},
+				{Name: "file", Label: "Source File Path", Type: "text", Mandatory: false, Description: "Optional path to JSON file on disk instead of input_variable"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Step explanation displayed in logs and flowcharts"},
 			},
-			DefaultXML: `<json_path id="ExtractItems" source="{{ApiResponse}}" query="$.items[*].id" into="ItemIDs" mode="json_array" />`,
+			DefaultXML: `<json_path id="ExtractItems" input_variable="ApiResponse" path="$.items[*].id" output_variable="ItemIDs" mode="json_array" />`,
 		},
 		{
 			Type:        "yaml_path",
@@ -596,15 +575,14 @@ SELECT date, product, revenue FROM sales_data;
 			HasContent:  false,
 			Fields: []ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and orchestration"},
-				{Name: "source", Label: "Source YAML Variable", Type: "text", Mandatory: true, Description: "Variable holding YAML string (alias var)"},
-				{Name: "query", Label: "Path Expression", Type: "text", Mandatory: true, Description: "Path query expression (alias path / yamlpath, e.g. spec.replicas)"},
-				{Name: "into", Label: "Target Variable", Type: "text", Mandatory: true, Description: "Variable receiving value (alias output_var)"},
+				{Name: "input_variable", Label: "Input YAML Variable", Type: "text", Mandatory: false, Description: "Variable holding raw YAML string (required if file is omitted)"},
+				{Name: "path", Label: "Path Expression", Type: "text", Mandatory: true, Description: "YAML path expression (alias yamlpath, e.g. $.spec.replicas)"},
+				{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: true, Description: "Variable receiving path evaluation results"},
 				{Name: "mode", Label: "Output Mode", Type: "select", Mandatory: false, Default: "value", Options: []string{"value", "json", "json_array", "yaml"}, Description: "Output format: value, json, json_array, yaml"},
-				{Name: "file", Label: "Source File Path", Type: "text", Mandatory: false, Description: "Optional path to YAML file on disk instead of variable"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Timeout duration"},
+				{Name: "file", Label: "Source File Path", Type: "text", Mandatory: false, Description: "Optional path to YAML file on disk instead of input_variable"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Step explanation displayed in logs and flowcharts"},
 			},
-			DefaultXML: `<yaml_path id="ExtractK8sConfig" source="{{ManifestYaml}}" query="spec.replicas" into="ReplicaCount" />`,
+			DefaultXML: `<yaml_path id="ExtractK8sConfig" input_variable="ManifestYaml" path="$.spec.replicas" output_variable="ReplicaCount" />`,
 		},
 		{
 			Type:        "xml_xpath",
@@ -615,18 +593,18 @@ SELECT date, product, revenue FROM sales_data;
 			Section:     "flow",
 			HasContent:  false,
 			Fields:      xmlPathFields("Output format: text (joined text), xml (raw tags), json_array"),
-			DefaultXML:  `<xml_xpath id="ExtractTitles" source="{{XmlCatalog}}" query="//book/title/text()" into="BookTitles" mode="text" />`,
+			DefaultXML:  `<xml_xpath id="ExtractTitles" input_variable="XmlCatalog" xpath="//book/title/text()" output_variable="BookTitles" mode="text" />`,
 		},
 		{
 			Type:        "xml_path",
-			Tag:         "xml_path",
+			Tag:         "xml_xpath",
 			Name:        "XML Path Extraction",
 			Category:    "Data Extraction",
 			Description: "Evaluates XPath expressions against XML documents (alias for xml_xpath).",
 			Section:     "flow",
 			HasContent:  false,
 			Fields:      xmlPathFields("Output format: text, xml, json_array"),
-			DefaultXML:  `<xml_path id="ExtractTitles" source="{{XmlCatalog}}" query="//book/title/text()" into="BookTitles" mode="text" />`,
+			DefaultXML:  `<xml_xpath id="ExtractTitles" input_variable="XmlCatalog" xpath="//book/title/text()" output_variable="BookTitles" mode="text" />`,
 		},
 
 		// 8. Quality Gates & Assertions
@@ -635,22 +613,21 @@ SELECT date, product, revenue FROM sales_data;
 			Tag:         "assert",
 			Name:        "Assertion Check",
 			Category:    "Quality & Validation",
-			Description: "Enforces data quality rules and halts or warns if an expression fails.",
+			Description: "Enforces data quality rules and halts, warns, or sets a failure variable if a check fails.",
 			Section:     "preflight",
 			HasContent:  false,
 			Fields: []ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and orchestration"},
-				{Name: "var", Label: "Variable to Evaluate", Type: "text", Mandatory: false, Description: "Variable name in pipeline registry to test (e.g. ENV, RECORD_COUNT)"},
-				{Name: "equals", Label: "Expected Value", Type: "text", Mandatory: false, Description: "Expected value for string equality comparison (alias value)"},
-				{Name: "condition", Label: "Condition Expression", Type: "text", Mandatory: false, Description: "Condition expression (e.g. gt .RecordCount 0, eq .Status \"ready\")"},
+				{Name: "input_variable", Label: "Input Variable to Evaluate", Type: "text", Mandatory: true, Description: "Variable name in pipeline registry to test (e.g. ENV, RECORD_COUNT)"},
+				{Name: "equals", Label: "Expected Value", Type: "text", Mandatory: false, Description: "Expected comparison value (alias value)"},
+				{Name: "operator", Label: "Comparison Operator", Type: "select", Mandatory: false, Default: "==", Options: []string{"==", "!=", ">", ">=", "<", "<=", "contains", "regex"}, Description: "Comparison operator (defaults to ==)"},
 				{Name: "message", Label: "Failure Message", Type: "text", Mandatory: false, Description: "Custom error or warning message logged when assertion fails"},
-				{Name: "on_failure", Label: "On Failure Action", Type: "select", Mandatory: false, Default: "halt", Options: []string{"halt", "warn", "continue"}, Description: "halt stops execution; warn/continue logs warning and proceeds"},
-				{Name: "fail_var", Label: "Failure Flag Variable", Type: "text", Mandatory: false, Description: "Optional variable name to set when assertion fails"},
-				{Name: "fail_val", Label: "Failure Flag Value", Type: "text", Mandatory: false, Default: "true", Description: "Value to store in fail_var (defaults to true)"},
-				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Timeout duration"},
+				{Name: "on_failure", Label: "On Failure Action", Type: "select", Mandatory: false, Default: "halt", Options: []string{"halt", "warn", "continue", "set_var"}, Description: "halt stops execution; warn/continue logs warning and proceeds; set_var sets output_variable"},
+				{Name: "output_variable", Label: "Failure Flag Variable", Type: "text", Mandatory: false, Description: "Optional variable name set when assertion fails"},
+				{Name: "fail_val", Label: "Failure Flag Value", Type: "text", Mandatory: false, Default: "true", Description: "Value assigned to output_variable on failure (defaults to true)"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Step explanation displayed in logs and flowcharts"},
 			},
-			DefaultXML: `<assert id="CheckEnv" var="ENV" equals="production" message="Pipeline must run in production!" on_failure="halt" />`,
+			DefaultXML: `<assert id="CheckEnv" input_variable="ENV" equals="production" message="Pipeline must run in production!" on_failure="halt" />`,
 		},
 
 		// 9. Integration & Web Services
@@ -659,25 +636,27 @@ SELECT date, product, revenue FROM sales_data;
 			Tag:         "http_client",
 			Name:        "HTTP / REST Client",
 			Category:    "Integration & Web",
-			Description: "Executes HTTP GET/POST/PUT/DELETE requests with headers and payload handling.",
+			Description: "Executes HTTP GET/POST/PUT/DELETE requests with headers, TLS/proxy controls, and response variable capture.",
 			Section:     "flow",
 			HasContent:  true,
 			ContentHelp: "Request body content (for POST/PUT). Supports JSON and variable interpolation.",
-			Fields: []ComponentField{
+			Fields: append([]ComponentField{
 				{Name: "id", Label: "Step ID", Type: "text", Mandatory: true, Description: "Unique step ID for logging and orchestration"},
-				{Name: "url", Label: "Endpoint URL", Type: "text", Mandatory: true, Description: "Target endpoint URL (supports {{Variables}} & query params)"},
+				{Name: "uri", Label: "Endpoint URI", Type: "text", Mandatory: true, Description: "Target endpoint URI (alias url, supports {{Variables}} & query params)"},
+				{Name: "url", Label: "Endpoint URL (Alias)", Type: "text", Mandatory: false, Description: "Optional alias for uri"},
 				{Name: "method", Label: "HTTP Method", Type: "select", Mandatory: true, Default: "GET", Options: []string{"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"}, Description: "HTTP request verb"},
-				{Name: "headers", Label: "Request Headers", Type: "text", Mandatory: false, Description: `Custom headers: {"Authorization":"Bearer {{Token}}"} or K1:V1,K2:V2`},
+				{Name: "headers", Label: "Request Headers", Type: "text", Mandatory: false, Description: `Custom headers: Header: Value, Header2: Value2`},
 				{Name: "content_type", Label: "Content-Type", Type: "text", Mandatory: false, Description: "Shortcut for Content-Type header (e.g. application/json, text/xml)"},
-				{Name: "into", Label: "Response Variable", Type: "text", Mandatory: false, Description: "Variable name receiving the response body (alias output_var)"},
-				{Name: "status_into", Label: "Status Code Variable", Type: "text", Mandatory: false, Description: "Variable name receiving HTTP status code (e.g. 200, 404)"},
+				{Name: "data", Label: "Request Data", Type: "text", Mandatory: false, Description: "Optional inline payload attribute (overrides body)"},
+				{Name: "output_variable", Label: "Response Variable", Type: "text", Mandatory: false, Description: "Variable name receiving the response body text"},
+				{Name: "status_code_var", Label: "Status Code Variable", Type: "text", Mandatory: false, Description: "Variable name receiving integer HTTP status code (e.g. 200, 404)"},
 				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Total request timeout duration (e.g. 10s, 30s, 2m)"},
 				{Name: "proxy", Label: "HTTP Proxy URL", Type: "text", Mandatory: false, Description: "Proxy URL (e.g. http://proxy.internal:8080)"},
 				{Name: "tls_insecure_skip_verify", Label: "Skip TLS Verify", Type: "select", Mandatory: false, Default: "false", Options: []string{"false", "true"}, Description: "Disable SSL/TLS certificate validation checks"},
 				{Name: "follow_redirects", Label: "Follow Redirects", Type: "select", Mandatory: false, Default: "true", Options: []string{"true", "false"}, Description: "Follow HTTP 3xx redirect responses automatically"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Step explanation displayed in logs and flowcharts"},
-			},
-			DefaultXML: `<http_client id="FetchRemoteData" url="https://api.example.com/data" method="GET" into="ApiResponse" />`,
+			}, retryPolicyFields()...),
+			DefaultXML: `<http_client id="FetchRemoteData" uri="https://api.example.com/data" method="GET" output_variable="ApiResponse" />`,
 		},
 
 		// 10. Hadoop & Big Data Ecosystem
@@ -698,11 +677,11 @@ SELECT date, product, revenue FROM sales_data;
 				{Name: "dest_path", Label: "Destination HDFS Path", Type: "text", Mandatory: false, Description: "Destination HDFS path for move/rename operations"},
 				{Name: "overwrite", Label: "Overwrite Existing", Type: "select", Mandatory: false, Default: "false", Options: []string{"false", "true"}, Description: "Overwrite destination file on put/get/move"},
 				{Name: "recursive", Label: "Recursive", Type: "select", Mandatory: false, Default: "false", Options: []string{"false", "true"}, Description: "Apply delete or mkdir recursively"},
-				{Name: "output_var", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable receiving JSON listing, stat metadata, or bytes transferred"},
+				{Name: "output_variable", Label: "Output Variable", Type: "text", Mandatory: false, Description: "Variable receiving JSON listing, stat metadata, or bytes transferred"},
 				{Name: "timeout", Label: "Timeout Duration", Type: "text", Mandatory: false, Description: "Operation timeout duration (e.g. 2m, 10m)"},
 				{Name: "description", Label: "Description", Type: "text", Mandatory: false, Description: "Human-readable description of this HDFS step"},
 			}, retryPolicyFields()...),
-			DefaultXML: `<hdfs id="UploadToHDFS" db="hdfs_web" op="put" local_path="exports/orders.csv" remote_path="/staging/orders.csv" overwrite="true" output_var="UPLOADED_BYTES" />`,
+			DefaultXML: `<hdfs id="UploadToHDFS" db="hdfs_web" op="put" local_path="exports/orders.csv" remote_path="/staging/orders.csv" overwrite="true" output_variable="UPLOADED_BYTES" />`,
 		},
 		{
 			Type:        "hadoop_job",
@@ -714,7 +693,7 @@ SELECT date, product, revenue FROM sales_data;
 			HasContent:  true,
 			ContentHelp: "Optional raw JSON request body (overrides structured file/class_name/args/conf attributes). Supports {{Variables}}.",
 			Fields:      hadoopJobFields("livy", true),
-			DefaultXML:  `<hadoop_job id="SparkDailyJob" engine="livy" url="http://livy.internal:8998" file="hdfs:///apps/spark/etl.jar" class_name="com.acme.DailyETL" queue="etl_batch" wait="true" poll_interval="5s" timeout="45m" job_id_var="JOB_ID" output_var="JOB_STATUS" />`,
+			DefaultXML:  `<hadoop_job id="SparkDailyJob" engine="livy" url="http://livy.internal:8998" file="hdfs:///apps/spark/etl.jar" class_name="com.acme.DailyETL" queue="etl_batch" wait="true" poll_interval="5s" timeout="45m" job_id_var="JOB_ID" output_variable="JOB_STATUS" />`,
 		},
 		{
 			Type:        "livy",
@@ -726,7 +705,7 @@ SELECT date, product, revenue FROM sales_data;
 			HasContent:  true,
 			ContentHelp: "Optional raw Livy /batches JSON body (for jars, pyFiles, driverMemory, numExecutors, etc.). Supports {{Variables}}.",
 			Fields:      hadoopJobFields("livy", false),
-			DefaultXML:  `<livy id="PySparkFeatures" url="https://livy.corp.local:8998" file="hdfs:///apps/pyspark/build_features.py" args='["--date","{{RunDate}}"]' queue="etl_batch" wait="true" poll_interval="5s" timeout="1h" job_id_var="LIVY_BATCH_ID" output_var="LIVY_RESULT" />`,
+			DefaultXML:  `<livy id="PySparkFeatures" url="https://livy.corp.local:8998" file="hdfs:///apps/pyspark/build_features.py" args='["--date","{{RunDate}}"]' queue="etl_batch" wait="true" poll_interval="5s" timeout="1h" job_id_var="LIVY_BATCH_ID" output_variable="LIVY_RESULT" />`,
 		},
 		{
 			Type:        "yarn_job",
@@ -738,7 +717,7 @@ SELECT date, product, revenue FROM sales_data;
 			HasContent:  true,
 			ContentHelp: "YARN application submission JSON payload (wrap in <![CDATA[ ... ]]>). application-id, queue, and application-name are auto-populated if omitted.",
 			Fields:      hadoopJobFields("yarn", false),
-			DefaultXML: `<yarn_job id="YarnCompaction" url="http://rm.internal:8088" queue="etl_batch" job_name="nightly_compaction" wait="true" poll_interval="5s" timeout="30m" job_id_var="YARN_APP_ID" output_var="YARN_STATUS">
+			DefaultXML: `<yarn_job id="YarnCompaction" url="http://rm.internal:8088" queue="etl_batch" job_name="nightly_compaction" wait="true" poll_interval="5s" timeout="30m" job_id_var="YARN_APP_ID" output_variable="YARN_STATUS">
 <![CDATA[
 {
   "application-type": "MAPREDUCE",

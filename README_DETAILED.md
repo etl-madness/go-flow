@@ -20,7 +20,7 @@ With built-in support for environment-specific configuration overrides, strongly
 | **Custom Code Execution** | Pure Go embedded scripting via **Yaegi** interpreter with full host variable/DB connection exposure. | *Script Task* and *Script Component* using C# or VB.NET. |
 | **In-Memory Streaming ETL** | Direct stream ETL (`target_db` / `target_table`) with automatic driver-aware batch parameterization (`@p1`, `$1`, `?`, `:1`). | Pipeline buffer transformation engine (*Data Flow Tasks*) using memory buffers. |
 | **In-Memory MSSQL Bulk Copy** | Direct stream ETL (`target_db` / `target_table`) with customizable options such as `batch_size="25000" tablock="true" check_constraints="true" fire_triggers="false" keep_nulls="true"`. | *Bulk Insert Task* or *Data Flow Task* with `OLE DB Destination` using `Table or View - Fast Load`. |
-| **In-Memory Variable Passing** | Dynamic variable passing between scripts via `output_var` or implicit `LAST_OUTPUT`. | SSIS *Variables* with scope and expression evaluation. |
+| **In-Memory Variable Passing** | Dynamic variable passing between scripts via `output_variable` or implicit `LAST_OUTPUT`. | SSIS *Variables* with scope and expression evaluation. |
 | **Configuration & Overrides** | Standard XML file overrides (`-config`) allowing easy separation of dev/prod settings without env variables. | Project Parameters, Package Parameters, Configuration Files (dtsConfig), and Environment Overrides in SSIS Catalog. |
 | **Validation / Quality Gates** | Two-pass gate: Automated **XSD schema validation** (`xmllint`) + **Semantic AST validation** (broken refs, missing DBs) prior to run. | Visual Studio design-time validation and package-level validation phases. |
 | **Output & Reporting** | Structured machine-readable **JSON array** outputting return codes, script output strings, and logs to `stdout`. Interactive HTML or GitHub-native Markdown pipeline docs via XSLT. | Logging to SSISDB Catalog tables, Event Viewer, text logs, or SQL Server tables. |
@@ -107,7 +107,7 @@ The engine natively registers and supports multiple database drivers. You can co
   * **Programmatic Go Streaming**: Stream millions of records line-by-line using the `db.StreamETL` host API, utilizing parameterized batch inserts to avoid memory bloat and string limits.
 * ⏱️ **Execution Time Tracking**: All step results dynamically compute their actual execution durations (returned as a precise formatted `duration` field, e.g. `"245.85ms"`, in the final structured JSON results).
 * 🔗 **Dynamic Connection String Templating**: Define variables and automatically inject them into database connection strings using `{{VarName}}` placeholders.
-* 🔄 **Cross-Script Data Passing**: Dynamically pass outputs between blocks using `output_var` attributes or the implicit `LAST_OUTPUT` context variable.
+* 🔄 **Cross-Script Data Passing**: Dynamically pass outputs between blocks using `output_variable` attributes or the implicit `LAST_OUTPUT` context variable.
 * 🛡️ **Fail-Fast sequential execution**: Halts execution immediately if any step encounters a panic, query syntax error, or unhandled Go error, outputting a complete JSON report up to the failure point.
 
 ---
@@ -330,7 +330,7 @@ Executes code using either the SQL or Go engine.
 * `target_table` (Optional): Target table name for declarative SQL-to-SQL streaming.
 * `batch_size` (Optional, defaults to `500`): Chunk size for batch inserts during streaming.
 * `variable` / `var` (Optional): Variable containing code. If specified, overrides the script CDATA body (CDATA is treated as a fallback).
-* `output_var` / `out_var` (Optional): Store query output or script return string in this variable for subsequent pipeline steps.
+* `output_variable` (Optional): Store query output or script return string in this variable for subsequent pipeline steps.
 * `tablock` (Optional, defaults to `"false"`): Whether to use table-level locking.
 * `check_constraints` (Optional, defaults to `"true"`): Whether to enforce check constraints.
 * `fire_triggers` (Optional, defaults to `"true"`): Whether to fire triggers.
@@ -339,7 +339,7 @@ Executes code using either the SQL or Go engine.
 #### `<group>`
 Combines multiple child nodes.
 * `id` (Optional): Identifier for the group block.
-* `if_var` / `var` (Optional): Variable name to evaluate.
+* `input_variable` / `var` (Optional): Variable name to evaluate.
 * `if_equals` / `equals` (Optional): Value to check against. Group executes only if they match.
 
 #### `<parallel>`
@@ -348,7 +348,7 @@ Spawns child nodes concurrently.
 
 #### `<if>`
 Branching block. Must contain `<then>` and/or `<else>` nodes.
-* `var` / `if_var` (Required): Variable name to check.
+* `var` / `input_variable` (Required): Variable name to check.
 * `equals` / `if_equals` (Optional): Value to check against. If omitted, evaluates the variable as a boolean.
 * `condition` / `cond` (Optional): Evaluates conditional operators like `VarName==value` or `VarName!=value`.
 
@@ -469,7 +469,7 @@ Queries databases, maps output columns directly into temporary context variables
     </databases>
 
     <flow>
-        <foreach id="RegionLoop" language="sql" db="primary_db" var="GetActiveRegionsQuery">
+        <foreach id="RegionLoop" language="sql" db="primary_db" input_variable="GetActiveRegionsQuery">
             <group id="ProcessRegionGroup">
                 <!-- Access loop columns via curly braces -->
                 <sql id="LogRegionSQL" db="primary_db" description="Log region database status message using loop variables">
@@ -579,7 +579,7 @@ The example script below run via `go-flow` executed in 821.5704ms. Your mileage 
 
 ### Key Capabilities
 * **Variable Interpolation**: Use `{{var_name}}` syntax inside script bodies to dynamically inject pipeline variables.
-* **Output Capture**: Define the `output_var` attribute to save standard output/error into a pipeline variable for downstream consumption by SQL or Go steps.
+* **Output Capture**: Define the `output_variable` attribute to save standard output/error into a pipeline variable for downstream consumption by SQL or Go steps.
 
 ### XML Examples
 
@@ -590,7 +590,7 @@ The example script below run via `go-flow` executed in 821.5704ms. Your mileage 
     </variables>
     <flow>
         <!-- Run external executable and store output in variable -->
-        <script id="ExtractData" language="shell" output_var="GCLOUD_BILLING_JSON">
+        <script id="ExtractData" language="shell" output_variable="GCLOUD_BILLING_JSON">
             ..qBilling.exe
         </script>
 
@@ -600,7 +600,7 @@ The example script below run via `go-flow` executed in 821.5704ms. Your mileage 
         </script>
 
         <!-- Bash execution -->
-        <script id="ArchiveLogs" language="bash" output_var="ARCHIVE_LOG">
+        <script id="ArchiveLogs" language="bash" output_variable="ARCHIVE_LOG">
             tar -czvf {{export_dir}}/archive.tar.gz {{export_dir}}/*.csv
         </script>
     </flow>
